@@ -35,6 +35,16 @@ RFP Architect is a local, open-source toolkit for solution architecture teams. I
 
 ## Standard team workflow
 
+Before rollout, make sure each workstation already has:
+
+- Python 3.10 or newer
+- either `python` or `py` available on PATH
+- permission to create files inside the toolkit folder
+- internet access to download Python packages from PyPI
+- VS Code plus the team's chosen chat or coding assistant extension
+
+If the laptop is heavily locked down, ask IT to pre-approve Python, virtual environments, and PyPI access before distributing the toolkit.
+
 Windows:
 
 1. unzip or clone the toolkit folder
@@ -99,6 +109,11 @@ RFP Architect recommends visuals only when they improve clarity. Typical outputs
 - landscape views
 
 ## Workspace layout
+
+Client files should be placed here every time:
+
+- primary client documents: `workspaces/<client>/inputs/raw/`
+- optional analyst notes: `workspaces/<client>/inputs/notes/`
 
 ```text
 workspaces/<client>/
