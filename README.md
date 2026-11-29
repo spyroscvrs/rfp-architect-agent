@@ -1,181 +1,171 @@
-RFP Architect Toolkit
+<div align="center">
 
-Local, open-source toolkit for preparing RFP response presentation content from mixed client documentation.
+# RFP Architect
 
-What this does
+Turn mixed client documentation into evidence-backed RFP response slides.
 
-- Reads client RFP packs from a local workspace
-- Uses Docling as the primary binary-document extraction layer
-- Persists extracted markdown artifacts under working/extracted/ so they can be reviewed and reused
-- Extracts evidence and requirement-like statements
-- Produces a plain assumptions list with reasoning
-- Produces slide-by-slide response content
-- Produces a visual plan only where a visual helps
-- Generates simple Mermaid specs for architecture, integration, and roadmap visuals
-- Keeps traceability back to source files
+<p>
+  <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-1f2937?style=flat-square">
+  <img alt="Install" src="https://img.shields.io/badge/install-one%20click-0f766e?style=flat-square">
+  <img alt="Docling" src="https://img.shields.io/badge/extraction-Docling-2563eb?style=flat-square">
+  <img alt="License" src="https://img.shields.io/badge/license-MIT-7c3aed?style=flat-square">
+</p>
 
-What this does not require
+</div>
 
-- No Hermes install
-- No cloud-only parsing service
-- No vendor-locked workflow
+RFP Architect is a local, open-source toolkit for solution architecture teams. It reads messy client document packs, extracts the evidence that matters, and turns that evidence into proposal-ready slide content, assumptions, visual guidance, and review artifacts.
 
-How team members use it in VS Code
+## What it does
 
-This should be the standard team process:
+- extracts content from mixed document packs with Docling
+- preserves extracted artifacts for traceability and reuse
+- identifies requirement-like statements from source material
+- drafts assumptions with reasoning
+- prepares slide-by-slide response content
+- recommends visuals only where they add value
+- produces review artifacts before the deck is finalized
+
+## How it works
+
+| Step | What happens |
+|---|---|
+| 1. 📥 Ingest | Drop the client pack into the workspace. RFP Architect reads mixed formats and routes supported binary files through Docling. |
+| 2. 🧠 Analyze | The toolkit extracts evidence, identifies requirements, drafts assumptions, and prepares slide-ready response content. |
+| 3. 🛡 Review | The specialist review layer produces coverage, pass-sequence, red-flag, and diagram artifacts before the deck is finalized. |
+
+## Standard team workflow
+
+Windows:
 
 1. unzip or clone the toolkit folder
-2. double-click install.bat
-3. wait for installation to complete
+2. double-click `install.bat`
+3. wait for installation to finish
 4. open the same folder in VS Code
-5. use the RFP Architect agent
+5. use the `RFP Architect` agent
 
-Equivalent manual wording for non-Windows users:
-- macOS/Linux: run ./install.sh, then open the folder in VS Code
+macOS or Linux:
 
-After installation, the first in-editor action should be:
-- ask the agent to run the doctor check
+1. unzip or clone the toolkit folder
+2. run `./install.sh`
+3. open the same folder in VS Code
+4. use the `RFP Architect` agent
 
-Recommended interaction pattern in VS Code chat
+First instruction in VS Code:
 
-- "Run the doctor command and tell me what extraction capability is available"
-- "Initialize a new client RFP workspace in ./workspaces/acme-rfp"
-- "Analyze the client RFP workspace in ./workspaces/acme-rfp"
-- "Read the generated assumptions and refine the wording"
-- "Review the slide pack and strengthen the solution positioning"
+`Run the doctor check for this toolkit.`
 
-Main local commands
+## What gets produced
 
-Check local extraction capability:
+| Area | Artifacts |
+|---|---|
+| Extraction | `working/extracted/documents.json`, `working/extracted/*.md`, `working/extracted/*.json` |
+| Proposal | `outputs/requirements.md`, `outputs/assumptions.md`, `outputs/slide-pack.md`, `outputs/visual-plan.md`, `outputs/traceability.json` |
+| Review | `outputs/coverage-matrix.md`, `outputs/review/specialist-pass-sequence.md`, `outputs/review/red-flags.md`, `outputs/diagrams/*.mmd` |
 
-  .venv/bin/python -m rfp_architect doctor
+## Supported inputs
 
-Create a workspace:
+Native text formats:
 
-  .venv/bin/python -m rfp_architect init-workspace ./workspaces/acme-rfp
+- `txt`
+- `md`
+- `csv`
+- `json`
+- `yaml`
+- `html`
 
-Analyze a workspace:
+Docling-routed formats:
 
-  .venv/bin/python -m rfp_architect analyze ./workspaces/acme-rfp --title "Acme RFP"
+- `pdf`
+- `docx`, `doc`
+- `pptx`, `ppt`
+- `xlsx`, `xls`
+- `odt`, `odp`, `ods`
+- `png`, `jpg`, `jpeg`, `tiff`, `bmp`, `webp`
+- `epub`
+- `eml`, `msg`
+- `vtt`
 
-On Windows PowerShell:
+## Visual policy
 
-  .\.venv\Scripts\python.exe -m rfp_architect doctor
-  .\.venv\Scripts\python.exe -m rfp_architect init-workspace .\workspaces\acme-rfp
-  .\.venv\Scripts\python.exe -m rfp_architect analyze .\workspaces\acme-rfp --title "Acme RFP"
+Not every slide should contain a diagram.
 
-Workspace structure
+RFP Architect recommends visuals only when they improve clarity. Typical outputs include:
 
-  workspaces/<client>/
-    inputs/
-      raw/
-      notes/
-    working/
-      extracted/
-      normalized/
-      evidence/
-      requirements/
-    outputs/
-      diagrams/
-      review/
-    config/
-      project.yaml
+- architecture diagrams
+- integration diagrams
+- dependency maps
+- heat maps
+- roadmaps
+- landscape views
 
-Outputs
+## Workspace layout
 
-- working/extracted/documents.json
-- working/extracted/*.md
-- working/extracted/*.json
-- outputs/requirements.md
-- outputs/assumptions.md
-- outputs/slide-pack.md
-- outputs/visual-plan.md
-- outputs/coverage-matrix.md
-- outputs/review/specialist-pass-sequence.md
-- outputs/review/red-flags.md
-- outputs/traceability.json
-- outputs/diagrams/*.mmd
+```text
+workspaces/<client>/
+  inputs/
+    raw/
+    notes/
+  working/
+    extracted/
+  outputs/
+    diagrams/
+    review/
+  config/
+    project.yaml
+```
 
-Assumptions format
+## Core commands
 
-Assumptions are intentionally simple:
+Windows PowerShell:
 
-1. Assumption: <statement>
-   Reasoning: <why we are making this assumption>
+```powershell
+.\.venv\Scripts\python.exe -m rfp_architect doctor
+.\.venv\Scripts\python.exe -m rfp_architect init-workspace .\workspaces\acme-rfp
+.\.venv\Scripts\python.exe -m rfp_architect analyze .\workspaces\acme-rfp --title "Acme RFP"
+```
 
-Visual policy
+macOS/Linux:
 
-Not every slide gets a diagram.
-The toolkit decides per slide whether it should be:
-- content only
-- content + visual
+```bash
+.venv/bin/python -m rfp_architect doctor
+.venv/bin/python -m rfp_architect init-workspace ./workspaces/acme-rfp
+.venv/bin/python -m rfp_architect analyze ./workspaces/acme-rfp --title "Acme RFP"
+```
 
-Possible visuals include:
-- architecture diagram
-- integration diagram
-- dependency map
-- heat map
-- roadmap
-- landscape view
+## Recommended VS Code prompts
 
-Current parsing behavior
+- `Run the doctor check and tell me if this workstation is ready.`
+- `Initialize a new workspace in ./workspaces/acme-rfp.`
+- `Analyze the workspace in ./workspaces/acme-rfp.`
+- `Review the assumptions and tighten the wording.`
+- `Review the slide pack and strengthen the solution positioning.`
 
-- Docling is part of the standard installation and is required for the intended workstation setup.
-- Native text extraction works for: txt, md, csv, json, yaml, html
-- According to the current Docling documentation, Docling can read common office, document, spreadsheet, image, messaging, caption, and several publishing formats; this toolkit currently routes these workstation-relevant binary formats through Docling: pdf, docx, doc, pptx, ppt, odt, odp, xlsx, xls, ods, png, jpg, jpeg, tiff, bmp, webp, epub, eml, msg, vtt.
-- For Docling conversions, the toolkit now stores both:
-  - Markdown under working/extracted/*.md for human/agent reading
-  - structured Docling JSON under working/extracted/*.json for downstream retrieval and richer review
-- Sidecar text extraction remains available as a fallback for awkward files when a workstation-specific parsing issue appears, for example:
-  - proposal.pdf.txt
-  - pricing.xlsx.md
-- If Docling is unavailable or fails on a file, the toolkit still logs that situation transparently instead of pretending the file was parsed
-- The doctor command tells the user whether the local workstation is actually ready for binary document extraction
+## Installation behavior
 
-Install behavior
+The installer:
 
-The installer creates a local .venv inside this folder and installs the toolkit there.
-It installs only open-source Python dependencies.
-Docling and Pillow are standard dependencies and are installed every time.
+- creates a local `.venv` in this folder
+- installs the toolkit and its open-source dependencies
+- installs Docling as part of the standard setup
+- prepares the workstation for local analysis in VS Code
 
-Repository guide
+## Repository contents
 
-- AGENTS.md: operating instructions for VS Code coding/chat agents
-- agents/: front-door and specialist agent personas
-- .vscode/tasks.json: ready-made VS Code tasks for doctor, init, and analyze
-- prompts/: reusable prompt starters for the front-door agent
-- src/rfp_architect/: toolkit code
-- tests/: automated checks
-- examples/sample-client-rfp/: example input pack
-- install.sh / install.ps1 / install.bat: local setup
+- `AGENTS.md` — instructions for coding/chat agents
+- `agents/` — front-door and specialist agent personas
+- `.vscode/tasks.json` — ready-made VS Code tasks
+- `prompts/` — reusable prompt starters
+- `src/rfp_architect/` — toolkit code
+- `tests/` — automated checks
+- `examples/sample-client-rfp/` — sample workspace
+- `install.bat`, `install.ps1`, `install.sh` — installers
 
-Review sequence artifacts
+## Who this is for
 
-- outputs/coverage-matrix.md: requirement-to-slide coverage status
-- outputs/review/specialist-pass-sequence.md: enforced specialist review order
-- outputs/review/red-flags.md: blockers and warnings before human review
+RFP Architect is built for teams that want:
 
-Verification used for this scaffold
-
-- Automated tests: 12 passing unit tests with unittest
-- Verified commands:
-  - local capability check
-  - workspace initialization
-  - local analysis pipeline
-  - assumptions output
-  - slide pack generation
-  - visual selection behavior
-  - sidecar text fallback
-  - persisted extracted artifacts for downstream review
-  - requirement coverage matrix generation
-  - specialist pass sequence generation
-  - red-flag report generation
-
-Next logical upgrades
-
-- richer Docling extraction pipeline
-- OCR tuning for image-heavy packs
-- stronger requirement classification
-- optional PPTX generation
-- richer visual renderers
-- role-specific review modes
+- local-first handling of client documents
+- open-source tooling only
+- stronger requirement coverage discipline
+- evidence-backed slide preparation
+- a cleaner VS Code workflow for bid response work
