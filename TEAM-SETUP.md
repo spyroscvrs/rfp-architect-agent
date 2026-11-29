@@ -4,18 +4,19 @@
 
 - Python 3.10 or newer
 - `python` or `py` available on PATH
-- internet access to download Python packages
+- Docling Slim already installed in that Python environment
 - VS Code
 - the team’s chosen VS Code chat or coding assistant extension
 
 ## Start here
 
-1. clone or download the repo
-2. open the repo folder in VS Code
-3. run the VS Code task `RFP Architect: Install Runtime`
-4. run the VS Code task `RFP Architect: Init Workspace`
-5. put the client RFP files into `workspaces/<client>/inputs/raw/`
-6. use the `RFP Architect` agent
+1. install Python if it is not already present
+2. install Docling Slim in that Python environment
+3. clone or download the repo
+4. open the repo folder in VS Code
+5. run the VS Code task `RFP Architect: Init Workspace`
+6. put the client RFP files into `workspaces/<client>/inputs/raw/`
+7. use the `RFP Architect` agent
 
 Optional notes go into:
 
@@ -27,4 +28,4 @@ Optional notes go into:
 
 ## If setup fails
 
-Ask IT or the repo owner to check the prerequisites listed in `CORPORATE-SETUP.md`.
+Ask IT or the repo owner to confirm that Python and Docling Slim are installed in the same interpreter that VS Code is using.

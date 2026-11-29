@@ -2,60 +2,13 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "RFP Architect: Install Runtime",
-      "type": "shell",
-      "command": "python3",
-      "args": [
-        "-m",
-        "pip",
-        "install",
-        "--isolated",
-        "--disable-pip-version-check",
-        "--no-cache-dir",
-        "--upgrade",
-        "--target",
-        "${workspaceFolder}/.runtime/site",
-        "-r",
-        "${workspaceFolder}/requirements-runtime.txt"
-      ],
-      "options": {
-        "env": {
-          "PYTHONNOUSERSITE": "1"
-        }
-      },
-      "windows": {
-        "command": "py",
-        "args": [
-          "-3",
-          "-m",
-          "pip",
-          "install",
-          "--isolated",
-          "--disable-pip-version-check",
-          "--no-cache-dir",
-          "--upgrade",
-          "--target",
-          "${workspaceFolder}\\.runtime\\site",
-          "-r",
-          "${workspaceFolder}\\requirements-runtime.txt"
-        ],
-        "options": {
-          "env": {
-            "PYTHONNOUSERSITE": "1"
-          }
-        }
-      },
-      "problemMatcher": []
-    },
-    {
       "label": "RFP Architect: Doctor",
       "type": "shell",
       "command": "python3",
       "args": ["-m", "rfp_architect", "doctor"],
       "options": {
         "env": {
-          "PYTHONNOUSERSITE": "1",
-          "PYTHONPATH": "${workspaceFolder}/.runtime/site:${workspaceFolder}/src"
+          "PYTHONPATH": "${workspaceFolder}/src"
         }
       },
       "windows": {
@@ -63,8 +16,7 @@
         "args": ["-3", "-m", "rfp_architect", "doctor"],
         "options": {
           "env": {
-            "PYTHONNOUSERSITE": "1",
-            "PYTHONPATH": "${workspaceFolder}\\.runtime\\site;${workspaceFolder}\\src"
+            "PYTHONPATH": "${workspaceFolder}\\src"
           }
         }
       },
@@ -77,8 +29,7 @@
       "args": ["-m", "rfp_architect", "init-workspace", "${input:workspacePath}"],
       "options": {
         "env": {
-          "PYTHONNOUSERSITE": "1",
-          "PYTHONPATH": "${workspaceFolder}/.runtime/site:${workspaceFolder}/src"
+          "PYTHONPATH": "${workspaceFolder}/src"
         }
       },
       "windows": {
@@ -86,8 +37,7 @@
         "args": ["-3", "-m", "rfp_architect", "init-workspace", "${input:workspacePath}"],
         "options": {
           "env": {
-            "PYTHONNOUSERSITE": "1",
-            "PYTHONPATH": "${workspaceFolder}\\.runtime\\site;${workspaceFolder}\\src"
+            "PYTHONPATH": "${workspaceFolder}\\src"
           }
         }
       },
@@ -100,8 +50,7 @@
       "args": ["-m", "rfp_architect", "analyze", "${input:workspacePath}", "--title", "${input:workspaceTitle}"],
       "options": {
         "env": {
-          "PYTHONNOUSERSITE": "1",
-          "PYTHONPATH": "${workspaceFolder}/.runtime/site:${workspaceFolder}/src"
+          "PYTHONPATH": "${workspaceFolder}/src"
         }
       },
       "windows": {
@@ -109,8 +58,7 @@
         "args": ["-3", "-m", "rfp_architect", "analyze", "${input:workspacePath}", "--title", "${input:workspaceTitle}"],
         "options": {
           "env": {
-            "PYTHONNOUSERSITE": "1",
-            "PYTHONPATH": "${workspaceFolder}\\.runtime\\site;${workspaceFolder}\\src"
+            "PYTHONPATH": "${workspaceFolder}\\src"
           }
         }
       },

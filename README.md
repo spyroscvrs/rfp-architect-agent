@@ -39,26 +39,24 @@ Each workstation needs:
 
 - Python 3.10 or newer
 - `python` or `py` available on PATH
-- internet access to download Python packages
+- Docling already installed in that Python environment
 - VS Code
 - the team's chosen VS Code chat or coding assistant extension
-- permission to create the local `.runtime/site` folder inside the repo
 
 Runtime dependency profile:
 
-- one external Python runtime dependency: `docling-slim`
+- one preinstalled Python prerequisite: `docling-slim` (Docling runtime)
 - the rest of the toolkit uses local repo code and the Python standard library
-- install is local to each repo clone only
-- no PATH changes, no global Python package installs, no registry changes, no system package manager usage on team laptops
+- no PATH changes, no global Python package installs, no registry changes, no system package manager usage are performed by this repo
 
-If corporate restrictions block Python package installation, IT needs to pre-approve Python and outbound package access on each team laptop first.
+If corporate restrictions block Python or Docling installation, IT needs to pre-install and approve them on each team laptop first.
 
 ## Simple team flow
 
-1. get the repo from GitHub
-2. make sure Python 3.10+ is already installed
-3. open the repo folder in VS Code
-4. run the VS Code task `RFP Architect: Install Runtime`
+1. make sure Python 3.10+ is installed
+2. install Docling in that Python environment
+3. get the repo from GitHub
+4. open the repo folder in VS Code
 5. create a client workspace
 6. put the client RFP files into `workspaces/<client>/inputs/raw/`
 7. interact with the `RFP Architect` agent
@@ -72,12 +70,12 @@ First instruction in VS Code:
 For locked-down corporate laptops, the recommended model is:
 
 1. make IT standardize Python 3.10+ on every team laptop
-2. make IT or the repo owner verify that `py` or `python` works on every team laptop
-3. let each team member clone the repo locally
-4. let each team member run the VS Code task `RFP Architect: Install Runtime`
+2. make IT pre-install Docling Slim in that Python environment on every team laptop
+3. make IT or the repo owner verify that `py` or `python` works on every team laptop
+4. let each team member clone the repo locally
 5. have team members drop client files into `workspaces/<client>/inputs/raw/`
 
-That keeps setup explicit and local, without batch installers or hidden machine changes.
+That keeps setup explicit and local, without batch installers or hidden machine changes from this repo.
 
 ## What gets produced
 
@@ -149,9 +147,7 @@ workspaces/<client>/
 Windows PowerShell:
 
 ```powershell
-$env:PYTHONNOUSERSITE="1"
-$env:PYTHONPATH="$PWD\.runtime\site;$PWD\src"
-py -3 -m pip install --isolated --disable-pip-version-check --no-cache-dir --upgrade --target .runtime\site -r requirements-runtime.txt
+$env:PYTHONPATH="$PWD\src"
 py -3 -m rfp_architect doctor
 py -3 -m rfp_architect init-workspace .\workspaces\acme-rfp
 py -3 -m rfp_architect analyze .\workspaces\acme-rfp --title "Acme RFP"
@@ -160,9 +156,7 @@ py -3 -m rfp_architect analyze .\workspaces\acme-rfp --title "Acme RFP"
 macOS/Linux:
 
 ```bash
-export PYTHONNOUSERSITE=1
-export PYTHONPATH="$PWD/.runtime/site:$PWD/src"
-python3 -m pip install --isolated --disable-pip-version-check --no-cache-dir --upgrade --target .runtime/site -r requirements-runtime.txt
+export PYTHONPATH="$PWD/src"
 python3 -m rfp_architect doctor
 python3 -m rfp_architect init-workspace ./workspaces/acme-rfp
 python3 -m rfp_architect analyze ./workspaces/acme-rfp --title "Acme RFP"
@@ -178,13 +172,11 @@ python3 -m rfp_architect analyze ./workspaces/acme-rfp --title "Acme RFP"
 
 ## Setup behavior
 
-The setup process:
+This repo:
 
-- creates a local `.runtime/site` folder in each repo clone
-- installs a minimal runtime dependency profile
-- installs Docling Slim as the single external runtime dependency
+- expects Python and Docling Slim to already exist on the laptop
 - keeps the toolkit code local in the repo
-- does not change PATH, registry, global Python packages, or system package managers on team laptops
+- does not change PATH, registry, global Python packages, or system package managers
 - relies on direct Python commands instead of repo installer scripts
 
 ## Repository contents
@@ -196,7 +188,6 @@ The setup process:
 - `src/rfp_architect/` — toolkit code
 - `tests/` — automated checks
 - `examples/sample-client-rfp/` — sample workspace
-- `requirements-runtime.txt` — minimal runtime dependency list
 
 ## Who this is for
 

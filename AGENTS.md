@@ -27,34 +27,23 @@ Operating model
 
 Expected workflow
 
-1. Make sure the runtime dependencies are installed with direct Python commands, not repo installer scripts.
-   Windows PowerShell:
-   $env:PYTHONNOUSERSITE="1"
-   $env:PYTHONPATH="$PWD\.runtime\site;$PWD\src"
-   py -3 -m pip install --isolated --disable-pip-version-check --no-cache-dir --upgrade --target .runtime\site -r requirements-runtime.txt
-
-   macOS/Linux:
-   export PYTHONNOUSERSITE=1
-   export PYTHONPATH="$PWD/.runtime/site:$PWD/src"
-   python3 -m pip install --isolated --disable-pip-version-check --no-cache-dir --upgrade --target .runtime/site -r requirements-runtime.txt
+1. Confirm the prerequisite is met: Python 3.10+ and Docling Slim are already installed on the laptop.
 
 2. Run capability check first:
-   python3 -m rfp_architect doctor
-   or on Windows:
-   py -3 -m rfp_architect doctor
+   Set PYTHONPATH to the local src directory, then run:
+   - macOS/Linux: `python3 -m rfp_architect doctor`
+   - Windows: `py -3 -m rfp_architect doctor`
 
 3. If needed, initialize a client workspace with:
-   python3 -m rfp_architect init-workspace <workspace>
-   or on Windows:
-   py -3 -m rfp_architect init-workspace <workspace>
+   - macOS/Linux: `python3 -m rfp_architect init-workspace <workspace>`
+   - Windows: `py -3 -m rfp_architect init-workspace <workspace>`
 
 4. Ask the user to place client files under:
    <workspace>/inputs/raw
 
 5. Run analysis with:
-   python3 -m rfp_architect analyze <workspace> --title "<client or RFP title>"
-   or on Windows:
-   py -3 -m rfp_architect analyze <workspace> --title "<client or RFP title>"
+   - macOS/Linux: `python3 -m rfp_architect analyze <workspace> --title "<client or RFP title>"`
+   - Windows: `py -3 -m rfp_architect analyze <workspace> --title "<client or RFP title>"`
 
 6. Review these outputs:
    - working/extracted/documents.json
@@ -70,7 +59,7 @@ Expected workflow
    - outputs/traceability.json
    - outputs/diagrams/*.mmd
 
-6. Help the user refine the generated outputs for stronger proposal wording.
+7. Help the user refine the generated outputs for stronger proposal wording.
 
 Behavior rules
 
