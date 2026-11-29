@@ -1,0 +1,60 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+ANALYSIS_OUTPUTS = [
+    {"config_key": "assumptions", "attr": "assumptions_path", "label": "Assumptions", "relative_path": "outputs/assumptions.md"},
+    {"config_key": "requirements", "attr": "requirements_path", "label": "Requirements", "relative_path": "outputs/requirements.md"},
+    {"config_key": "slide_pack", "attr": "slide_pack_path", "label": "Slides", "relative_path": "outputs/slide-pack.md"},
+    {"config_key": "visual_plan", "attr": "visual_plan_path", "label": "Visual plan", "relative_path": "outputs/visual-plan.md"},
+    {"config_key": "traceability", "attr": "traceability_path", "label": "Traceability", "relative_path": "outputs/traceability.json"},
+    {"config_key": "coverage_matrix", "attr": "coverage_matrix_path", "label": "Coverage matrix", "relative_path": "outputs/coverage-matrix.md"},
+    {"config_key": "specialist_sequence", "attr": "specialist_sequence_path", "label": "Specialist sequence", "relative_path": "outputs/review/specialist-pass-sequence.md"},
+    {"config_key": "red_flags", "attr": "red_flags_path", "label": "Red flags", "relative_path": "outputs/review/red-flags.md"},
+]
+
+EXTRACTED_ARTIFACTS = [
+    {"label": "Extraction index", "relative_path": "working/extracted/documents.json"},
+    {"label": "Extracted markdown", "relative_path": "working/extracted/*.md"},
+    {"label": "Extracted structured json", "relative_path": "working/extracted/*.json"},
+]
+
+DEFAULT_PROJECT_YAML = """project_name: New Client RFP
+response_mode: presentation
+preferred_visuals:
+  - architecture diagram
+  - integration diagram
+  - dependency map
+  - heat map
+  - roadmap
+outputs:
+""" + "\n".join(
+    f"  {item['config_key']}: {item['relative_path']}" for item in ANALYSIS_OUTPUTS
+) + "\n"
+
+WORKSPACE_DIRS = [
+    "inputs/raw",
+    "inputs/notes",
+    "working/extracted",
+    "outputs",
+    "outputs/diagrams",
+    "outputs/review",
+    "config",
+]
+
+
+def output_paths_for_workspace(workspace: Path) -> dict[str, Path]:
+    workspace = Path(workspace)
+    return {item["attr"]: workspace / item["relative_path"] for item in ANALYSIS_OUTPUTS}
+
+
+def init_workspace(workspace: Path) -> Path:
+    workspace = Path(workspace)
+    for relative in WORKSPACE_DIRS:
+        (workspace / relative).mkdir(parents=True, exist_ok=True)
+
+    config_path = workspace / "config" / "project.yaml"
+    if not config_path.exists():
+        config_path.write_text(DEFAULT_PROJECT_YAML, encoding="utf-8")
+
+    return workspace

@@ -1,0 +1,26 @@
+Prompt: Refine proposal outputs
+
+Read the generated proposal artifacts and improve them without inventing unsupported facts.
+
+Focus:
+- tighten slide wording
+- keep assumptions concise and protective
+- keep visuals only where they help
+- separate client facts from proposal assumptions
+- respect the coverage matrix and red-flag report
+
+Read:
+- working/extracted/*.md
+- working/extracted/*.json
+- outputs/requirements.md
+- outputs/assumptions.md
+- outputs/slide-pack.md
+- outputs/visual-plan.md
+- outputs/coverage-matrix.md
+- outputs/review/red-flags.md
+
+Then:
+- propose wording improvements
+- identify any unsupported claims
+- identify any slides that should stay content-only
+- identify any requirements that still need stronger explicit coverage

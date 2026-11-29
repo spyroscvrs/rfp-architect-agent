@@ -1,0 +1,17 @@
+project_name: New Client RFP
+response_mode: presentation
+preferred_visuals:
+  - architecture diagram
+  - integration diagram
+  - dependency map
+  - heat map
+  - roadmap
+outputs:
+  assumptions: outputs/assumptions.md
+  requirements: outputs/requirements.md
+  slide_pack: outputs/slide-pack.md
+  visual_plan: outputs/visual-plan.md
+  traceability: outputs/traceability.json
+  coverage_matrix: outputs/coverage-matrix.md
+  specialist_sequence: outputs/review/specialist-pass-sequence.md
+  red_flags: outputs/review/red-flags.md

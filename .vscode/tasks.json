@@ -1,0 +1,49 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "RFP Architect: Doctor",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/python",
+      "args": ["-m", "rfp_architect", "doctor"],
+      "windows": {
+        "command": "${workspaceFolder}\\.venv\\Scripts\\python.exe"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "RFP Architect: Init Workspace",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/python",
+      "args": ["-m", "rfp_architect", "init-workspace", "${input:workspacePath}"],
+      "windows": {
+        "command": "${workspaceFolder}\\.venv\\Scripts\\python.exe"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "RFP Architect: Analyze Workspace",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/python",
+      "args": ["-m", "rfp_architect", "analyze", "${input:workspacePath}", "--title", "${input:workspaceTitle}"],
+      "windows": {
+        "command": "${workspaceFolder}\\.venv\\Scripts\\python.exe"
+      },
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "workspacePath",
+      "type": "promptString",
+      "description": "Relative or absolute client workspace path",
+      "default": "${workspaceFolder}/workspaces/sample-rfp"
+    },
+    {
+      "id": "workspaceTitle",
+      "type": "promptString",
+      "description": "RFP title",
+      "default": "Sample RFP"
+    }
+  ]
+}

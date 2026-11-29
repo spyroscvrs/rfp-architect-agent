@@ -1,0 +1,11 @@
+[
+  {
+    "path": "examples/sample-client-rfp/inputs/raw/rfp.txt",
+    "suffix": ".txt",
+    "status": "extracted",
+    "content": "The vendor must provide a target-state solution architecture.\nThe solution should integrate with the client's ERP and CRM platforms through available APIs.\nThe proposed platform must support role-based access control and audit logging.\nWe require a phased delivery roadmap and clear implementation dependencies.\nThe response will be delivered as a presentation.",
+    "extraction_method": "native-text",
+    "artifact_path": "examples/sample-client-rfp/working/extracted/001-rfp-txt.md",
+    "structured_artifact_path": null
+  }
+]
