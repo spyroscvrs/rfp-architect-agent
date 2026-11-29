@@ -13,18 +13,25 @@ fi
 
 "$PYTHON_BIN" -m venv .venv
 source .venv/bin/activate
-python -m pip install --upgrade pip setuptools wheel
-python -m pip install -e .
+python -m pip install --upgrade pip
+python -m pip install -r requirements-runtime.txt
 
 echo ""
 echo "Installation complete."
 echo "Environment: $ROOT_DIR/.venv"
+echo "Runtime dependency profile: docling only"
 echo ""
-echo "Team workflow:"
-echo "  1. close this window"
-echo "  2. open this folder in VS Code"
-echo "  3. use the RFP Architect agent"
-echo "  4. ask it to run the doctor check"
+echo "What team members need in advance:"
+echo "  - Python 3.10+"
+echo "  - internet access for Python package download"
+echo "  - VS Code and the chosen chat extension"
 echo ""
-echo "If you want to test from terminal first:"
-echo "  .venv/bin/python -m rfp_architect doctor"
+echo "Where to place client files:"
+echo "  workspaces/<client>/inputs/raw"
+echo "Optional analyst notes:"
+echo "  workspaces/<client>/inputs/notes"
+echo ""
+echo "Run commands with:"
+echo "  ./rfp-architect.sh doctor"
+echo "  ./rfp-architect.sh init-workspace ./workspaces/acme-rfp"
+echo "  ./rfp-architect.sh analyze ./workspaces/acme-rfp --title \"Acme RFP\""

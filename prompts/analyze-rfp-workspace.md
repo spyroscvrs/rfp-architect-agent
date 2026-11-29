@@ -20,7 +20,7 @@ Steps:
 5. If any binary files were not extracted, tell the user plainly and treat the red-flag report as a blocker.
 
 Suggested commands:
-- .venv/bin/python -m rfp_architect doctor
-- .venv/bin/python -m rfp_architect init-workspace <workspace>
-- .venv/bin/python -m rfp_architect analyze <workspace> --title "<title>"
-- Windows equivalent: .venv\\Scripts\\python.exe -m rfp_architect ...
+- ./rfp-architect.sh doctor
+- ./rfp-architect.sh init-workspace <workspace>
+- ./rfp-architect.sh analyze <workspace> --title "<title>"
+- Windows equivalent: .\\rfp-architect.bat ...

@@ -28,22 +28,22 @@ Operating model
 Expected workflow
 
 1. Run capability check first:
-   .venv/bin/python -m rfp_architect doctor
+   ./rfp-architect.sh doctor
    or on Windows:
-   .venv\\Scripts\\python.exe -m rfp_architect doctor
+   .\\rfp-architect.bat doctor
 
 2. If needed, initialize a client workspace with:
-   .venv/bin/python -m rfp_architect init-workspace <workspace>
+   ./rfp-architect.sh init-workspace <workspace>
    or on Windows:
-   .venv\\Scripts\\python.exe -m rfp_architect init-workspace <workspace>
+   .\\rfp-architect.bat init-workspace <workspace>
 
 3. Ask the user to place client files under:
    <workspace>/inputs/raw
 
 4. Run analysis with:
-   .venv/bin/python -m rfp_architect analyze <workspace> --title "<client or RFP title>"
+   ./rfp-architect.sh analyze <workspace> --title "<client or RFP title>"
    or on Windows:
-   .venv\\Scripts\\python.exe -m rfp_architect analyze <workspace> --title "<client or RFP title>"
+   .\\rfp-architect.bat analyze <workspace> --title "<client or RFP title>"
 
 5. Review these outputs:
    - working/extracted/documents.json

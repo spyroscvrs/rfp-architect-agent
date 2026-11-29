@@ -33,36 +33,35 @@ RFP Architect is a local, open-source toolkit for solution architecture teams. I
 | 2. 🧠 Analyze | The toolkit extracts evidence, identifies requirements, drafts assumptions, and prepares slide-ready response content. |
 | 3. 🛡 Review | The specialist review layer produces coverage, pass-sequence, red-flag, and diagram artifacts before the deck is finalized. |
 
-## Standard team workflow
+## What team members need
 
-Before rollout, make sure each workstation already has:
+Before they start, each workstation needs:
 
 - Python 3.10 or newer
-- either `python` or `py` available on PATH
-- permission to create files inside the toolkit folder
-- internet access to download Python packages from PyPI
-- VS Code plus the team's chosen chat or coding assistant extension
+- `python` or `py` available on PATH
+- internet access to download Python packages
+- VS Code
+- the team's chosen VS Code chat or coding assistant extension
 
-If the laptop is heavily locked down, ask IT to pre-approve Python, virtual environments, and PyPI access before distributing the toolkit.
+Runtime dependency profile:
 
-Windows:
+- one external Python runtime dependency: `docling`
+- the rest of the toolkit uses local repo code and the Python standard library
 
-1. unzip or clone the toolkit folder
-2. double-click `install.bat`
-3. wait for installation to finish
-4. open the same folder in VS Code
-5. use the `RFP Architect` agent
+If a corporate laptop blocks Python installs, virtual environments, or package downloads, IT needs to allow those first.
 
-macOS or Linux:
+## Simple team flow
 
-1. unzip or clone the toolkit folder
-2. run `./install.sh`
-3. open the same folder in VS Code
-4. use the `RFP Architect` agent
+1. get the repo from GitHub
+2. run `install.bat` on Windows, or `./install.sh` on macOS/Linux
+3. open the repo folder in VS Code
+4. create a client workspace
+5. put the client RFP files into `workspaces/<client>/inputs/raw/`
+6. interact with the `RFP Architect` agent
 
 First instruction in VS Code:
 
-`Run the doctor check for this toolkit.`
+`Initialize a workspace, tell me where to put the files, then analyze them.`
 
 ## What gets produced
 
@@ -131,20 +130,20 @@ workspaces/<client>/
 
 ## Core commands
 
-Windows PowerShell:
+Windows:
 
-```powershell
-.\.venv\Scripts\python.exe -m rfp_architect doctor
-.\.venv\Scripts\python.exe -m rfp_architect init-workspace .\workspaces\acme-rfp
-.\.venv\Scripts\python.exe -m rfp_architect analyze .\workspaces\acme-rfp --title "Acme RFP"
+```bat
+.\rfp-architect.bat doctor
+.\rfp-architect.bat init-workspace .\workspaces\acme-rfp
+.\rfp-architect.bat analyze .\workspaces\acme-rfp --title "Acme RFP"
 ```
 
 macOS/Linux:
 
 ```bash
-.venv/bin/python -m rfp_architect doctor
-.venv/bin/python -m rfp_architect init-workspace ./workspaces/acme-rfp
-.venv/bin/python -m rfp_architect analyze ./workspaces/acme-rfp --title "Acme RFP"
+./rfp-architect.sh doctor
+./rfp-architect.sh init-workspace ./workspaces/acme-rfp
+./rfp-architect.sh analyze ./workspaces/acme-rfp --title "Acme RFP"
 ```
 
 ## Recommended VS Code prompts
@@ -160,8 +159,9 @@ macOS/Linux:
 The installer:
 
 - creates a local `.venv` in this folder
-- installs the toolkit and its open-source dependencies
-- installs Docling as part of the standard setup
+- installs a minimal runtime dependency profile
+- installs Docling as the single external runtime dependency
+- keeps the toolkit code local in the repo
 - prepares the workstation for local analysis in VS Code
 
 ## Repository contents
@@ -174,6 +174,7 @@ The installer:
 - `tests/` — automated checks
 - `examples/sample-client-rfp/` — sample workspace
 - `install.bat`, `install.ps1`, `install.sh` — installers
+- `rfp-architect.bat`, `rfp-architect.sh` — simple command wrappers for daily use
 
 ## Who this is for
 
