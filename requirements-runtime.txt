@@ -1,1 +1,1 @@
-docling>=2.0.0
+docling-slim>=2.0.0

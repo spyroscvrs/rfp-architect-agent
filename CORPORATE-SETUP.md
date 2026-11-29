@@ -1,63 +1,52 @@
 # Corporate setup
 
-## Recommended model
+## Goal
 
-If your team uses locked-down corporate laptops, do not ask every user to install the runtime locally.
+Make the toolkit work on every team member laptop without batch installers, without hidden setup, and without global machine changes.
 
-Recommended approach:
+## What IT or the repo owner must standardize first
 
-1. prepare one approved runtime host or shared workstation
-2. install Python 3.10+ there
-3. clone this repo there
-4. install the repo-local runtime dependencies there once
-5. let team members access that prepared repo through VS Code
-6. let team members place client files into `workspaces/<client>/inputs/raw/`
-7. let team members work through the `RFP Architect` agent
+On every team laptop:
 
-This is the cleanest way to avoid batch files, local installer friction, and per-laptop Python setup issues.
+- Python 3.10 or newer installed
+- `py` or `python` available on PATH
+- outbound access for Python package download
+- permission for the user to create `.runtime/site` inside the repo folder
+- VS Code installed
+- the approved VS Code assistant extension installed
 
-## One-time admin preparation
+## Team member setup on each laptop
 
-Windows PowerShell:
+1. clone or download the repo
+2. open the repo in VS Code
+3. run the VS Code task `RFP Architect: Install Runtime`
+4. run the VS Code task `RFP Architect: Doctor`
+5. run the VS Code task `RFP Architect: Init Workspace`
+6. place client files into `workspaces/<client>/inputs/raw/`
+7. use the `RFP Architect` agent
 
-```powershell
-$env:PYTHONNOUSERSITE="1"
-$env:PYTHONPATH="$PWD\.runtime\site;$PWD\src"
-py -3 -m pip install --isolated --disable-pip-version-check --no-cache-dir --upgrade --target .runtime\site -r requirements-runtime.txt
-py -3 -m rfp_architect doctor
-```
+Optional analyst notes go into:
 
-macOS/Linux:
+`workspaces/<client>/inputs/notes/`
 
-```bash
-export PYTHONNOUSERSITE=1
-export PYTHONPATH="$PWD/.runtime/site:$PWD/src"
-python3 -m pip install --isolated --disable-pip-version-check --no-cache-dir --upgrade --target .runtime/site -r requirements-runtime.txt
-python3 -m rfp_architect doctor
-```
+## What this setup does not do
 
-## Team member workflow after admin setup
+It does not:
 
-1. open the prepared repo in VS Code
-2. run the task `RFP Architect: Init Workspace`
-3. put client files into `workspaces/<client>/inputs/raw/`
-4. optionally put analyst notes into `workspaces/<client>/inputs/notes/`
-5. run the task `RFP Architect: Analyze Workspace`
-6. refine outputs through the `RFP Architect` agent
+- run `.bat` installers
+- change PATH
+- change the registry
+- install global Python packages
+- use system package managers
 
-## Important boundary
+It only:
 
-On team laptops, this model does not require:
+- uses the Python already installed on the laptop
+- installs Docling Slim and its dependency tree into `.runtime/site` inside the repo
+- runs the toolkit from that repo-local runtime
 
-- batch installers
-- PowerShell install scripts
-- global Python package installs
-- PATH changes
-- registry changes
-- system package manager usage
+## If the VS Code task fails
 
-It does still require:
-
-- VS Code
-- the chosen VS Code assistant extension
-- access to the prepared runtime host or prepared repo
+That means the laptop is still blocked at the Python or package-download level.
+The fix is not another installer wrapper.
+The fix is for IT to unblock the prerequisite that failed.

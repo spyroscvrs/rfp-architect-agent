@@ -2,16 +2,20 @@
 
 ## What each team member needs
 
+- Python 3.10 or newer
+- `python` or `py` available on PATH
+- internet access to download Python packages
 - VS Code
 - the team’s chosen VS Code chat or coding assistant extension
-- access to the prepared repo or approved runtime host
 
 ## Start here
 
-1. open the prepared repo in VS Code
-2. run the VS Code task `RFP Architect: Init Workspace`
-3. put the client RFP files into `workspaces/<client>/inputs/raw/`
-4. use the `RFP Architect` agent
+1. clone or download the repo
+2. open the repo folder in VS Code
+3. run the VS Code task `RFP Architect: Install Runtime`
+4. run the VS Code task `RFP Architect: Init Workspace`
+5. put the client RFP files into `workspaces/<client>/inputs/raw/`
+6. use the `RFP Architect` agent
 
 Optional notes go into:
 
@@ -21,6 +25,6 @@ Optional notes go into:
 
 `Initialize a workspace, tell me where to put the files, then analyze them.`
 
-## If the runtime has not been prepared yet
+## If setup fails
 
-Ask the repo owner or admin to follow `CORPORATE-SETUP.md` first.
+Ask IT or the repo owner to check the prerequisites listed in `CORPORATE-SETUP.md`.
