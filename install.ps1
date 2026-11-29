@@ -34,8 +34,7 @@ function Invoke-PythonStep {
         [Parameter(Mandatory = $true)]
         [string]$Description,
         [Parameter(Mandatory = $true)]
-        [string[]]$Arguments,
-        [switch]$AllowFailure
+        [string[]]$Arguments
     )
 
     Write-Host ""
@@ -43,15 +42,13 @@ function Invoke-PythonStep {
     & $Python.Command @($Python.PrefixArgs + $Arguments)
     $exitCode = $LASTEXITCODE
 
-    if ($exitCode -ne 0 -and -not $AllowFailure) {
+    if ($exitCode -ne 0) {
         throw "Step failed: $Description (exit code $exitCode)"
     }
-
-    return $exitCode
 }
 
 $Python = Get-PythonLaunchSpec
-$VenvPython = Join-Path $RootDir '.venv\Scripts\python.exe'
+$RuntimeDir = Join-Path $RootDir '.runtime\site'
 $RequirementsFile = Join-Path $RootDir 'requirements-runtime.txt'
 
 Write-Host "Using Python launcher: $($Python.Command) $($Python.PrefixArgs -join ' ')"
@@ -64,41 +61,12 @@ if ($LASTEXITCODE -ne 0) {
 }
 Write-Host "Python version: $versionOutput"
 
-$venvExitCode = Invoke-PythonStep -Description 'Creating virtual environment with venv' -Arguments @('-m', 'venv', '.venv') -AllowFailure
-if ($venvExitCode -ne 0 -or -not (Test-Path $VenvPython)) {
-    throw @"
-Failed to create the virtual environment in $RootDir\.venv
-
-This workstation must allow:
-- Python 3.10+
-- virtual environment creation
-- writing files inside this toolkit folder
-"@
-}
-
-& $VenvPython -m pip install --upgrade pip
-if ($LASTEXITCODE -ne 0) {
-    throw @"
-Failed while upgrading pip inside the virtual environment.
-
-Most common cause on corporate laptops: package download access is blocked.
-"@
-}
-
-& $VenvPython -m pip install -r $RequirementsFile
-if ($LASTEXITCODE -ne 0) {
-    throw @"
-Failed while installing the runtime dependency set.
-
-This toolkit keeps runtime dependencies minimal, but it still needs:
-- access to download Python packages
-- permission to install Docling into the local virtual environment
-"@
-}
+New-Item -ItemType Directory -Force -Path $RuntimeDir | Out-Null
+Invoke-PythonStep -Description 'Installing runtime dependencies into .runtime\site' -Arguments @('-m', 'pip', 'install', '--disable-pip-version-check', '--upgrade', '--target', $RuntimeDir, '-r', $RequirementsFile)
 
 Write-Host ''
 Write-Host 'Installation complete.'
-Write-Host "Environment: $RootDir\.venv"
+Write-Host "Runtime dependency folder: $RuntimeDir"
 Write-Host ''
 Write-Host 'What team members need in advance:'
 Write-Host '  - Python 3.10+'

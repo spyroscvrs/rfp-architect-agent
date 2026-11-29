@@ -11,14 +11,12 @@ if ! command -v "$PYTHON_BIN" >/dev/null 2>&1; then
   exit 1
 fi
 
-"$PYTHON_BIN" -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -r requirements-runtime.txt
+mkdir -p .runtime/site
+"$PYTHON_BIN" -m pip install --disable-pip-version-check --upgrade --target .runtime/site -r requirements-runtime.txt
 
 echo ""
 echo "Installation complete."
-echo "Environment: $ROOT_DIR/.venv"
+echo "Runtime dependency folder: $ROOT_DIR/.runtime/site"
 echo "Runtime dependency profile: docling only"
 echo ""
 echo "What team members need in advance:"

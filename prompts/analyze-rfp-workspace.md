@@ -5,8 +5,9 @@ Use the local toolkit in this repo.
 Steps:
 1. Run the doctor command first so you know whether Docling is available.
 2. If the workspace does not exist, initialize it.
-3. Analyze the workspace.
-4. Read these outputs and summarize the result for the user:
+3. Confirm the user has placed the client files into <workspace>/inputs/raw.
+4. Analyze the workspace.
+5. Read these outputs and summarize the result for the user:
    - working/extracted/documents.json
    - working/extracted/*.md
    - working/extracted/*.json

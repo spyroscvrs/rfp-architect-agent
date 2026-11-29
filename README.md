@@ -158,7 +158,7 @@ macOS/Linux:
 
 The installer:
 
-- creates a local `.venv` in this folder
+- creates a local `.runtime/site` folder in this repo
 - installs a minimal runtime dependency profile
 - installs Docling as the single external runtime dependency
 - keeps the toolkit code local in the repo
