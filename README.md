@@ -35,36 +35,49 @@ RFP Architect is a local, open-source toolkit for solution architecture teams. I
 
 ## What team members need
 
-Before they start, each workstation needs:
+For a clean corporate rollout, do not install the runtime on every laptop.
+Use one approved runtime host or workstation where Python and Docling are installed once.
+Team members then access that prepared repo through VS Code.
 
-- Python 3.10 or newer
-- `python` or `py` available on PATH
-- internet access to download Python packages
+Each team member needs:
+
 - VS Code
 - the team's chosen VS Code chat or coding assistant extension
+- access to the prepared repo or approved runtime host
 
 Runtime dependency profile:
 
 - one external Python runtime dependency: `docling`
 - the rest of the toolkit uses local repo code and the Python standard library
-- install is local to this repo only
-- no PATH changes, no global Python package installs, no registry changes, no system package manager usage
+- install is local to the prepared repo only
+- no PATH changes, no global Python package installs, no registry changes, no system package manager usage on team laptops
 
-If a corporate laptop blocks Python installs, virtual environments, or package downloads, IT needs to allow those first.
+If corporate restrictions make local Python package installs unreliable, prepare one approved runtime host and have the team work against that prepared environment instead of installing dependencies on each laptop.
 
 ## Simple team flow
 
-1. get the repo from GitHub
-2. make sure Python 3.10+ is already installed
-3. open the repo folder in VS Code
-4. install the local runtime dependencies
-5. create a client workspace
-6. put the client RFP files into `workspaces/<client>/inputs/raw/`
-7. interact with the `RFP Architect` agent
+1. get the repo from GitHub, or open the prepared repo on the approved runtime host
+2. open the repo folder in VS Code
+3. if the runtime is not already prepared, ask the repo owner or admin to prepare it once
+4. create a client workspace
+5. put the client RFP files into `workspaces/<client>/inputs/raw/`
+6. interact with the `RFP Architect` agent
 
 First instruction in VS Code:
 
 `Initialize a workspace, tell me where to put the files, then analyze them.`
+
+## Recommended corporate deployment
+
+For locked-down corporate laptops, the recommended model is:
+
+1. prepare one approved runtime host or shared workstation
+2. install Python and the repo-local Docling runtime there once
+3. keep the repo on that prepared machine
+4. let team members access it through VS Code
+5. have team members drop client files into `workspaces/<client>/inputs/raw/`
+
+That removes batch installers and per-laptop runtime setup from the day-to-day workflow.
 
 ## What gets produced
 
@@ -167,11 +180,11 @@ python3 -m rfp_architect analyze ./workspaces/acme-rfp --title "Acme RFP"
 
 The setup process:
 
-- creates a local `.runtime/site` folder in this repo
+- creates a local `.runtime/site` folder in the prepared repo
 - installs a minimal runtime dependency profile
 - installs Docling as the single external runtime dependency
 - keeps the toolkit code local in the repo
-- does not change PATH, registry, global Python packages, or system package managers
+- does not change PATH, registry, global Python packages, or system package managers on team laptops
 - relies on direct Python commands instead of repo installer scripts
 
 ## Repository contents
