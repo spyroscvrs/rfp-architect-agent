@@ -2,6 +2,9 @@ $ErrorActionPreference = 'Stop'
 
 $RootDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $RootDir
+$env:PYTHONNOUSERSITE = '1'
+$env:PIP_DISABLE_PIP_VERSION_CHECK = '1'
+$env:PIP_NO_CACHE_DIR = '1'
 
 function Get-PythonLaunchSpec {
     if ($env:PYTHON_BIN) {
@@ -62,7 +65,7 @@ if ($LASTEXITCODE -ne 0) {
 Write-Host "Python version: $versionOutput"
 
 New-Item -ItemType Directory -Force -Path $RuntimeDir | Out-Null
-Invoke-PythonStep -Description 'Installing runtime dependencies into .runtime\site' -Arguments @('-m', 'pip', 'install', '--disable-pip-version-check', '--upgrade', '--target', $RuntimeDir, '-r', $RequirementsFile)
+Invoke-PythonStep -Description 'Installing runtime dependencies into .runtime\\site' -Arguments @('-m', 'pip', 'install', '--isolated', '--disable-pip-version-check', '--no-cache-dir', '--upgrade', '--target', $RuntimeDir, '-r', $RequirementsFile)
 
 Write-Host ''
 Write-Host 'Installation complete.'

@@ -3,6 +3,9 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT_DIR"
+export PYTHONNOUSERSITE=1
+export PIP_DISABLE_PIP_VERSION_CHECK=1
+export PIP_NO_CACHE_DIR=1
 
 PYTHON_BIN="${PYTHON_BIN:-python3}"
 
@@ -12,7 +15,7 @@ if ! command -v "$PYTHON_BIN" >/dev/null 2>&1; then
 fi
 
 mkdir -p .runtime/site
-"$PYTHON_BIN" -m pip install --disable-pip-version-check --upgrade --target .runtime/site -r requirements-runtime.txt
+"$PYTHON_BIN" -m pip install --isolated --disable-pip-version-check --no-cache-dir --upgrade --target .runtime/site -r requirements-runtime.txt
 
 echo ""
 echo "Installation complete."

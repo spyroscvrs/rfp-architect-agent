@@ -47,6 +47,8 @@ Runtime dependency profile:
 
 - one external Python runtime dependency: `docling`
 - the rest of the toolkit uses local repo code and the Python standard library
+- install is local to this repo only
+- no PATH changes, no global Python package installs, no registry changes, no system package manager usage
 
 If a corporate laptop blocks Python installs, virtual environments, or package downloads, IT needs to allow those first.
 
@@ -162,6 +164,7 @@ The installer:
 - installs a minimal runtime dependency profile
 - installs Docling as the single external runtime dependency
 - keeps the toolkit code local in the repo
+- does not change PATH, registry, global Python packages, or system package managers
 - prepares the workstation for local analysis in VS Code
 
 ## Repository contents
