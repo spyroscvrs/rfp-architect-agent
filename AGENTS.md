@@ -27,25 +27,36 @@ Operating model
 
 Expected workflow
 
-1. Run capability check first:
-   ./rfp-architect.sh doctor
-   or on Windows:
-   .\\rfp-architect.bat doctor
+1. Make sure the runtime dependencies are installed with direct Python commands, not repo installer scripts.
+   Windows PowerShell:
+   $env:PYTHONNOUSERSITE="1"
+   $env:PYTHONPATH="$PWD\.runtime\site;$PWD\src"
+   py -3 -m pip install --isolated --disable-pip-version-check --no-cache-dir --upgrade --target .runtime\site -r requirements-runtime.txt
 
-2. If needed, initialize a client workspace with:
-   ./rfp-architect.sh init-workspace <workspace>
-   or on Windows:
-   .\\rfp-architect.bat init-workspace <workspace>
+   macOS/Linux:
+   export PYTHONNOUSERSITE=1
+   export PYTHONPATH="$PWD/.runtime/site:$PWD/src"
+   python3 -m pip install --isolated --disable-pip-version-check --no-cache-dir --upgrade --target .runtime/site -r requirements-runtime.txt
 
-3. Ask the user to place client files under:
+2. Run capability check first:
+   python3 -m rfp_architect doctor
+   or on Windows:
+   py -3 -m rfp_architect doctor
+
+3. If needed, initialize a client workspace with:
+   python3 -m rfp_architect init-workspace <workspace>
+   or on Windows:
+   py -3 -m rfp_architect init-workspace <workspace>
+
+4. Ask the user to place client files under:
    <workspace>/inputs/raw
 
-4. Run analysis with:
-   ./rfp-architect.sh analyze <workspace> --title "<client or RFP title>"
+5. Run analysis with:
+   python3 -m rfp_architect analyze <workspace> --title "<client or RFP title>"
    or on Windows:
-   .\\rfp-architect.bat analyze <workspace> --title "<client or RFP title>"
+   py -3 -m rfp_architect analyze <workspace> --title "<client or RFP title>"
 
-5. Review these outputs:
+6. Review these outputs:
    - working/extracted/documents.json
    - working/extracted/*.md
    - working/extracted/*.json

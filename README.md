@@ -6,7 +6,7 @@ Turn mixed client documentation into evidence-backed RFP response slides.
 
 <p>
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-1f2937?style=flat-square">
-  <img alt="Install" src="https://img.shields.io/badge/install-one%20click-0f766e?style=flat-square">
+  <img alt="Setup" src="https://img.shields.io/badge/setup-local%20runtime-0f766e?style=flat-square">
   <img alt="Docling" src="https://img.shields.io/badge/extraction-Docling-2563eb?style=flat-square">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-7c3aed?style=flat-square">
 </p>
@@ -55,11 +55,12 @@ If a corporate laptop blocks Python installs, virtual environments, or package d
 ## Simple team flow
 
 1. get the repo from GitHub
-2. run `install.bat` on Windows, or `./install.sh` on macOS/Linux
+2. make sure Python 3.10+ is already installed
 3. open the repo folder in VS Code
-4. create a client workspace
-5. put the client RFP files into `workspaces/<client>/inputs/raw/`
-6. interact with the `RFP Architect` agent
+4. install the local runtime dependencies
+5. create a client workspace
+6. put the client RFP files into `workspaces/<client>/inputs/raw/`
+7. interact with the `RFP Architect` agent
 
 First instruction in VS Code:
 
@@ -132,20 +133,26 @@ workspaces/<client>/
 
 ## Core commands
 
-Windows:
+Windows PowerShell:
 
-```bat
-.\rfp-architect.bat doctor
-.\rfp-architect.bat init-workspace .\workspaces\acme-rfp
-.\rfp-architect.bat analyze .\workspaces\acme-rfp --title "Acme RFP"
+```powershell
+$env:PYTHONNOUSERSITE="1"
+$env:PYTHONPATH="$PWD\.runtime\site;$PWD\src"
+py -3 -m pip install --isolated --disable-pip-version-check --no-cache-dir --upgrade --target .runtime\site -r requirements-runtime.txt
+py -3 -m rfp_architect doctor
+py -3 -m rfp_architect init-workspace .\workspaces\acme-rfp
+py -3 -m rfp_architect analyze .\workspaces\acme-rfp --title "Acme RFP"
 ```
 
 macOS/Linux:
 
 ```bash
-./rfp-architect.sh doctor
-./rfp-architect.sh init-workspace ./workspaces/acme-rfp
-./rfp-architect.sh analyze ./workspaces/acme-rfp --title "Acme RFP"
+export PYTHONNOUSERSITE=1
+export PYTHONPATH="$PWD/.runtime/site:$PWD/src"
+python3 -m pip install --isolated --disable-pip-version-check --no-cache-dir --upgrade --target .runtime/site -r requirements-runtime.txt
+python3 -m rfp_architect doctor
+python3 -m rfp_architect init-workspace ./workspaces/acme-rfp
+python3 -m rfp_architect analyze ./workspaces/acme-rfp --title "Acme RFP"
 ```
 
 ## Recommended VS Code prompts
@@ -156,16 +163,16 @@ macOS/Linux:
 - `Review the assumptions and tighten the wording.`
 - `Review the slide pack and strengthen the solution positioning.`
 
-## Installation behavior
+## Setup behavior
 
-The installer:
+The setup process:
 
 - creates a local `.runtime/site` folder in this repo
 - installs a minimal runtime dependency profile
 - installs Docling as the single external runtime dependency
 - keeps the toolkit code local in the repo
 - does not change PATH, registry, global Python packages, or system package managers
-- prepares the workstation for local analysis in VS Code
+- relies on direct Python commands instead of repo installer scripts
 
 ## Repository contents
 
@@ -176,8 +183,7 @@ The installer:
 - `src/rfp_architect/` — toolkit code
 - `tests/` — automated checks
 - `examples/sample-client-rfp/` — sample workspace
-- `install.bat`, `install.ps1`, `install.sh` — installers
-- `rfp-architect.bat`, `rfp-architect.sh` — simple command wrappers for daily use
+- `requirements-runtime.txt` — minimal runtime dependency list
 
 ## Who this is for
 
