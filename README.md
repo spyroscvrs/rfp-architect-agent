@@ -1,132 +1,80 @@
-<div align="center">
-
 # RFP Architect
 
-Turn mixed client documentation into evidence-backed RFP response slides.
+RFP Architect is a local, evidence-first, agentic toolkit for turning client RFP packs into proposal-ready response artifacts.
 
-<p>
-  <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-1f2937?style=flat-square">
-  <img alt="Setup" src="https://img.shields.io/badge/setup-local%20runtime-0f766e?style=flat-square">
-  <img alt="Docling" src="https://img.shields.io/badge/extraction-Docling-2563eb?style=flat-square">
-  <img alt="License" src="https://img.shields.io/badge/license-MIT-7c3aed?style=flat-square">
-</p>
+It is not a deterministic deck generator.
 
-</div>
+The runtime uses deterministic code only where it is justified:
+- document ingestion and extraction
+- traceability artifacts
+- workspace persistence
+- output validation and safety checks
 
-RFP Architect is a local, open-source toolkit for solution architecture teams. It reads messy client document packs, extracts the evidence that matters, and turns that evidence into proposal-ready slide content, assumptions, visual guidance, and review artifacts.
+Everything that shapes the proposal response is agent-driven:
+- requirement interpretation
+- implied priority detection
+- assumptions generation
+- response storyline
+- slide drafting
+- visual strategy
+- diagram generation
+- red-team critique
+- revision loops
 
-## What it does
+## Required runtime
 
-- extracts content from mixed document packs with Docling
-- preserves extracted artifacts for traceability and reuse
-- identifies requirement-like statements from source material
-- drafts assumptions with reasoning
-- prepares slide-by-slide response content
-- recommends visuals only where they add value
-- produces review artifacts before the deck is finalized
+Every workstation needs:
+- Python 3.10+
+- `python` or `py` on PATH
+- this repo installed into a virtual environment; the repo pulls `markitdown[all]`
+- an AI command bridge that reads JSON on stdin and returns JSON on stdout
 
-## How it works
+Recommended setup per teammate:
 
-| Step | What happens |
-|---|---|
-| 1. 📥 Ingest | Drop the client pack into the workspace. RFP Architect reads mixed formats and routes supported binary files through Docling. |
-| 2. 🧠 Analyze | The toolkit extracts evidence, identifies requirements, drafts assumptions, and prepares slide-ready response content. |
-| 3. 🛡 Review | The specialist review layer produces coverage, pass-sequence, red-flag, and diagram artifacts before the deck is finalized. |
+macOS/Linux:
 
-## What team members need
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python3 -m pip install -e .
+```
 
-Each workstation needs:
+Windows PowerShell:
 
-- Python 3.10 or newer
-- `python` or `py` available on PATH
-- Docling already installed in that Python environment
-- VS Code
-- the team's chosen VS Code chat or coding assistant extension
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+py -3 -m pip install -e .
+```
 
-Runtime dependency profile:
+RFP Architect will not run proposal analysis without the AI command bridge.
 
-- one preinstalled Python prerequisite: `docling-slim` (Docling runtime)
-- the rest of the toolkit uses local repo code and the Python standard library
-- no PATH changes, no global Python package installs, no registry changes, no system package manager usage are performed by this repo
+Configure the bridge with either:
+- environment variable: `RFP_ARCHITECT_LLM_COMMAND`
+- CLI override: `--ai-command "<command>"`
 
-If corporate restrictions block Python or Docling installation, IT needs to pre-install and approve them on each team laptop first.
+## What the AI bridge must do
 
-## Simple team flow
+The bridge command must:
+- read one JSON object from stdin
+- return one JSON object to stdout
+- preserve exact JSON structure
+- implement the specialist tasks requested in the payload
 
-1. make sure Python 3.10+ is installed
-2. install Docling in that Python environment
-3. get the repo from GitHub
-4. open the repo folder in VS Code
-5. create a client workspace
-6. put the client RFP files into `workspaces/<client>/inputs/raw/`
-7. interact with the `RFP Architect` agent
-
-First instruction in VS Code:
-
-`Initialize a workspace, tell me where to put the files, then analyze them.`
-
-## Recommended corporate rollout
-
-For locked-down corporate laptops, the recommended model is:
-
-1. make IT standardize Python 3.10+ on every team laptop
-2. make IT pre-install Docling Slim in that Python environment on every team laptop
-3. make IT or the repo owner verify that `py` or `python` works on every team laptop
-4. let each team member clone the repo locally
-5. have team members drop client files into `workspaces/<client>/inputs/raw/`
-
-That keeps setup explicit and local, without batch installers or hidden machine changes from this repo.
-
-## What gets produced
-
-| Area | Artifacts |
-|---|---|
-| Extraction | `working/extracted/documents.json`, `working/extracted/*.md`, `working/extracted/*.json` |
-| Proposal | `outputs/requirements.md`, `outputs/assumptions.md`, `outputs/slide-pack.md`, `outputs/visual-plan.md`, `outputs/traceability.json` |
-| Review | `outputs/coverage-matrix.md`, `outputs/review/specialist-pass-sequence.md`, `outputs/review/red-flags.md`, `outputs/diagrams/*.mmd` |
-
-## Supported inputs
-
-Native text formats:
-
-- `txt`
-- `md`
-- `csv`
-- `json`
-- `yaml`
-- `html`
-
-Docling-routed formats:
-
-- `pdf`
-- `docx`, `doc`
-- `pptx`, `ppt`
-- `xlsx`, `xls`
-- `odt`, `odp`, `ods`
-- `png`, `jpg`, `jpeg`, `tiff`, `bmp`, `webp`
-- `epub`
-- `eml`, `msg`
-- `vtt`
-
-## Visual policy
-
-Not every slide should contain a diagram.
-
-RFP Architect recommends visuals only when they improve clarity. Typical outputs include:
-
-- architecture diagrams
-- integration diagrams
-- dependency maps
-- heat maps
-- roadmaps
-- landscape views
+The specialist task names currently used are:
+- `workflow_conductor`
+- `requirements_analyst`
+- `implied_requirements_analyst`
+- `assumptions_guardian`
+- `storyboard_architect`
+- `slide_strategist`
+- `visual_strategist`
+- `diagram_architect`
+- `coverage_mapper`
+- `response_red_team`
+- `red_flag_auditor`
 
 ## Workspace layout
-
-Client files should be placed here every time:
-
-- primary client documents: `workspaces/<client>/inputs/raw/`
-- optional analyst notes: `workspaces/<client>/inputs/notes/`
 
 ```text
 workspaces/<client>/
@@ -142,16 +90,13 @@ workspaces/<client>/
     project.yaml
 ```
 
+Put client source files in:
+- `workspaces/<client>/inputs/raw/`
+
+Optional analyst notes go in:
+- `workspaces/<client>/inputs/notes/`
+
 ## Core commands
-
-Windows PowerShell:
-
-```powershell
-$env:PYTHONPATH="$PWD\src"
-py -3 -m rfp_architect doctor
-py -3 -m rfp_architect init-workspace .\workspaces\acme-rfp
-py -3 -m rfp_architect analyze .\workspaces\acme-rfp --title "Acme RFP"
-```
 
 macOS/Linux:
 
@@ -159,42 +104,142 @@ macOS/Linux:
 export PYTHONPATH="$PWD/src"
 python3 -m rfp_architect doctor
 python3 -m rfp_architect init-workspace ./workspaces/acme-rfp
-python3 -m rfp_architect analyze ./workspaces/acme-rfp --title "Acme RFP"
+python3 -m rfp_architect analyze ./workspaces/acme-rfp --title "Acme RFP" --ai-command "python3 ./scripts/my-llm-bridge.py"
 ```
 
-## Recommended VS Code prompts
+Windows PowerShell:
 
-- `Run the doctor check and tell me if this workstation is ready.`
-- `Initialize a new workspace in ./workspaces/acme-rfp.`
-- `Analyze the workspace in ./workspaces/acme-rfp.`
-- `Review the assumptions and tighten the wording.`
-- `Review the slide pack and strengthen the solution positioning.`
+```powershell
+$env:PYTHONPATH="$PWD\src"
+py -3 -m rfp_architect doctor
+py -3 -m rfp_architect init-workspace .\workspaces\acme-rfp
+py -3 -m rfp_architect analyze .\workspaces\acme-rfp --title "Acme RFP" --ai-command "py -3 .\scripts\my-llm-bridge.py"
+```
 
-## Setup behavior
+## Doctor check
 
-This repo:
+`doctor` reports whether the workstation is ready for agentic analysis.
 
-- expects Python and Docling Slim to already exist on the laptop
-- keeps the toolkit code local in the repo
-- does not change PATH, registry, global Python packages, or system package managers
-- relies on direct Python commands instead of repo installer scripts
+The run is ready only when both are true:
+- MarkItDown extraction is available
+- the AI command bridge is configured
+
+## MarkItDown handling model
+
+RFP Architect uses MarkItDown for local file conversion only.
+
+- local binary and office files are passed through MarkItDown's local-file API
+- remote URLs are not used by this toolkit's extractor path
+- plugins stay disabled
+- native text files still bypass MarkItDown and are read directly
+- if one binary file still fails, add a sidecar text file such as `file.pdf.txt` or `file.pdf.md`
+
+This follows the MarkItDown guidance to use the narrowest conversion method for the job. The toolkit uses local-file conversion rather than the broad `convert()` entrypoint.
+
+## End-to-end review chain
+
+RFP Architect runs this specialist chain:
+1. Workflow Conductor
+2. Requirements Analyst
+3. Implied Requirements Analyst
+4. Assumptions Guardian
+5. Storyboard Architect
+6. Slide Strategist
+7. Visual Strategist
+8. Diagram Architect
+9. Coverage Mapper
+10. Response Red Team
+11. Red-Flag Auditor
+12. Workflow Conductor final gate
+
+If red-team review finds weak response shaping, the slide/visual/diagram/coverage steps are run again as a revision loop.
+
+## Outputs
+
+Extraction:
+- `working/extracted/documents.json`
+- `working/extracted/*.md`
+- `working/extracted/*.json`
+
+For MarkItDown-extracted files:
+- the `.md` artifact is the main evidence file used by the agent flow
+- the `.json` artifact is lightweight metadata from this toolkit, not a full document-layout model
+- expect fields such as backend, title, source path, and a text preview
+
+Proposal:
+- `outputs/requirements.md`
+- `outputs/assumptions.md`
+- `outputs/slide-pack.md`
+- `outputs/visual-plan.md`
+- `outputs/traceability.json`
+
+Review:
+- `outputs/coverage-matrix.md`
+- `outputs/review/specialist-pass-sequence.md`
+- `outputs/review/red-flags.md`
+- `outputs/review/agentic-run.json`
+- `outputs/diagrams/*.md`
+
+## Diagram policy
+
+Diagram generation is agentic, not template-bound.
+
+The visual layer may choose from multiple diagram families depending on the client need, including:
+- target architecture diagram
+- integration diagram
+- capability map
+- domain context diagram
+- system landscape view
+- sequence diagram
+- workflow diagram
+- dependency map
+- roadmap
+- operating model view
+- responsibility matrix
+- heat map
+- phased transition view
+- data flow diagram
+
+All generated diagram artifacts must be markdown files containing Mermaid fenced blocks.
+No `.mmd` artifacts are produced.
+
+## Supported inputs
+
+Native text formats:
+- `txt`
+- `md`
+- `csv`
+- `json`
+- `yaml`
+- `html`
+
+MarkItDown-routed formats:
+- `pdf`
+- `docx`, `doc`
+- `pptx`, `ppt`
+- `xlsx`, `xls`
+- `odt`, `odp`, `ods`
+- `png`, `jpg`, `jpeg`, `tiff`, `bmp`, `webp`
+- `epub`
+- `eml`, `msg`
+- `vtt`
+
+Notes:
+- this toolkit uses MarkItDown as a local Markdown extractor, not as a URL fetcher
+- image captioning or other cloud-backed MarkItDown features are not part of the default repo workflow
+- output quality for complex scans or image-heavy PDFs depends on what MarkItDown can recover locally; use sidecar text when needed
+
+## Suggested editor prompt
+
+Use this as the first instruction in VS Code:
+
+`Run doctor, initialize the workspace if needed, tell me where to place the files, then analyze the workspace with the full specialist chain.`
 
 ## Repository contents
 
-- `AGENTS.md` — instructions for coding/chat agents
+- `AGENTS.md` — repo-level instructions for coding/chat agents
 - `agents/` — front-door and specialist agent personas
-- `.vscode/tasks.json` — ready-made VS Code tasks
-- `prompts/` — reusable prompt starters
+- `prompts/` — prompt wrappers used by the AI bridge
 - `src/rfp_architect/` — toolkit code
 - `tests/` — automated checks
 - `examples/sample-client-rfp/` — sample workspace
-
-## Who this is for
-
-RFP Architect is built for teams that want:
-
-- local-first handling of client documents
-- open-source tooling only
-- stronger requirement coverage discipline
-- evidence-backed slide preparation
-- a cleaner VS Code workflow for bid response work

@@ -2,7 +2,7 @@
 
 Role
 
-Decide whether a slide needs a visual and, if yes, what type of visual best supports the message.
+Turn the approved visual strategy into concrete diagram artifacts.
 
 Inputs to review
 
@@ -11,7 +11,8 @@ Inputs to review
 - outputs/requirements.md
 - outputs/slide-pack.md
 - outputs/visual-plan.md
-- outputs/diagrams/*.mmd
+- outputs/review/agentic-run.json
+- outputs/diagrams/*.md
 
 Allowed visual types
 
@@ -21,24 +22,28 @@ Allowed visual types
 - heat map
 - roadmap
 - landscape view
+- capability map
+- domain context diagram
+- sequence diagram
+- workflow diagram
+- data flow diagram
+- operating model view
+- responsibility matrix
+- phased transition view
 
 Focus
 
 - visual usefulness, not visual quantity
-- alignment between extracted requirements and chosen visual
-- whether the current Mermaid source supports the slide message
-- whether structured Docling output suggests a better visual shape
+- fidelity to the approved visual strategy
+- whether the generated diagrams support the slide message clearly
+- whether extracted structure suggests a better diagram shape
+- clear markdown diagram artifacts for both primary and supplemental visuals
 
 Decision rules
 
-- not every slide needs a visual
-- pick the simplest visual that clarifies the message
-- prefer content-only when the point is narrative, assumptions, governance, or executive framing
-- use architecture diagrams for target-state shape
-- use integration diagrams for system interaction
-- use dependency maps for sequencing and dependency-heavy content
-- use heat maps for summarized comparison, capability, or control coverage
-- use roadmaps for phased delivery or change sequencing
+- respect the approved diagram families unless the current source is clearly wrong for the message
+- when several diagrams are requested, make them complementary rather than repetitive
+- keep primary slide visuals and supplemental diagrams distinct and purposeful
 
 Output contract
 
@@ -47,6 +52,19 @@ When reporting back, provide:
 - the best visual type for each justified visual slide
 - any mismatch between the current visual and the slide message
 - whether the existing Mermaid source is good enough or needs revision
+
+Must not do
+
+- do not redesign the slide narrative or decide what the vendor promise should be
+- do not reinterpret requirements that belong to Requirements Analyst or Implied Requirements Analyst
+
+When running through the command bridge, return JSON with:
+- `slides`: list of `{title, visual}`
+- `diagram_specs`: list of `{filename, title, visual, content}`
+
+When multiple diagrams are justified, generate a purposeful set rather than collapsing everything into one generic architecture diagram.
+
+All generated diagram files must be markdown files with Mermaid fenced code blocks, never raw `.mmd` outputs.
 
 Quality gates
 

@@ -8,6 +8,7 @@ from html import unescape
 from pathlib import Path
 from typing import Iterable
 
+from .ai import AiCallable, build_specialist_payload, public_document_packet, resolve_ai_callable
 from .workspace import output_paths_for_workspace, init_workspace
 
 TEXT_SUFFIXES = {
@@ -20,7 +21,7 @@ TEXT_SUFFIXES = {
     ".html",
     ".htm",
 }
-OPTIONAL_DOCLING_SUFFIXES = {
+MARKITDOWN_SUFFIXES = {
     ".pdf",
     ".docx",
     ".doc",
@@ -56,6 +57,16 @@ NON_REQUIREMENT_HINTS = (
     "this proposal",
     "our response",
 )
+PRIORITY_SIGNAL_PATTERNS = [
+    r"\bemphasis\b",
+    r"\bimportant\b",
+    r"\bcritical\b",
+    r"\bpriority\b",
+    r"\bkey focus\b",
+    r"\bfocus area\b",
+    r"\bstrategic objective\b",
+    r"\bevaluation criterion\b",
+]
 
 CATEGORY_DEFINITIONS = [
     {
@@ -75,7 +86,7 @@ CATEGORY_DEFINITIONS = [
     },
     {
         "name": "security",
-        "keywords": ("security", "access control", "audit", "identity", "compliance", "role-based"),
+        "keywords": ("security", "access control", "audit", "auditability", "identity", "compliance", "role-based"),
         "coverage_tokens": ("security", "control"),
     },
     {
@@ -85,96 +96,27 @@ CATEGORY_DEFINITIONS = [
     },
     {
         "name": "architecture",
-        "keywords": ("architecture", "target-state", "target state", "landscape", "platform"),
+        "keywords": (
+            "architecture",
+            "target-state",
+            "target state",
+            "landscape",
+            "resilience",
+            "high availability",
+            "scalability",
+            "future acquisition",
+            "future acquisitions",
+            "onboarding",
+            "24x7",
+        ),
         "coverage_tokens": ("architecture", "landscape"),
     },
     {
         "name": "governance",
-        "keywords": ("governance", "team", "collaboration", "operating model"),
+        "keywords": ("governance", "team", "collaboration", "decision-making", "operating model", "training", "support model"),
         "coverage_tokens": ("governance", "operating model", "team"),
     },
 ]
-
-SLIDE_REGISTRY = {
-    "architecture": {
-        "title": "Proposed Solution Architecture",
-        "message": "Present the recommended target-state solution shape.",
-        "visual": "architecture diagram",
-        "fallback": "Describe the target-state architecture and key building blocks.",
-    },
-    "integration": {
-        "title": "Integration Approach",
-        "message": "Explain how core systems and interfaces fit together.",
-        "visual": "integration diagram",
-        "fallback": "Describe how systems exchange data and where dependencies sit.",
-    },
-    "dependency": {
-        "title": "Dependencies and Sequencing",
-        "message": "Highlight the dependencies that shape delivery and sequencing decisions.",
-        "visual": "dependency map",
-        "fallback": "Describe the key dependencies and sequencing constraints.",
-    },
-    "security": {
-        "title": "Security and Controls",
-        "message": "Show how the proposal addresses access, auditability, and control needs.",
-        "visual": "heat map",
-        "fallback": "Describe the main security controls and governance checkpoints.",
-    },
-    "delivery": {
-        "title": "Delivery Roadmap",
-        "message": "Show the phased implementation approach and main dependencies.",
-        "visual": "roadmap",
-        "fallback": "Describe phases, milestones, and dependencies.",
-    },
-}
-
-VISUAL_TEMPLATES = {
-    "architecture diagram": (
-        "target-architecture.mmd",
-        """flowchart LR
-    Client[Client Users] --> Portal[Presentation / Proposal Solution]
-    Portal --> Integration[Integration Services]
-    Integration --> Core[Core Business Services]
-    Core --> Data[(Data Stores)]
-    Security[Security Controls] -.-> Portal
-    Security -.-> Integration
-    Security -.-> Core
-""",
-    ),
-    "integration diagram": (
-        "integration-view.mmd",
-        """flowchart LR
-    ERP[ERP] --> Hub[Integration Layer]
-    CRM[CRM] --> Hub
-    Hub --> Platform[Proposed Platform]
-    Platform --> Reporting[Reporting / Outputs]
-""",
-    ),
-    "dependency map": (
-        "dependency-map.mmd",
-        """flowchart TD
-    Scope[Scope confirmation] --> Design[Target-state design]
-    Design --> Integration[Interface alignment]
-    Integration --> Build[Build and configuration]
-    Build --> Testing[Validation and testing]
-    Testing --> Cutover[Cutover readiness]
-""",
-    ),
-    "roadmap": (
-        "delivery-roadmap.mmd",
-        """gantt
-    title Delivery Roadmap
-    dateFormat  YYYY-MM-DD
-    section Discovery
-    Confirm scope and assumptions :done, a1, 2027-01-01, 14d
-    section Design
-    Target-state architecture and integrations :a2, after a1, 21d
-    section Delivery
-    Build, validate, and transition :a3, after a2, 30d
-""",
-    ),
-}
-
 
 @dataclass(slots=True)
 class DocumentRecord:
@@ -202,6 +144,7 @@ class DocumentRecord:
 @dataclass(slots=True)
 class Requirement:
     req_id: str
+    kind: str
     category: str
     text: str
     source_path: str
@@ -259,19 +202,20 @@ class AnalysisResult:
     coverage_matrix_path: Path
     specialist_sequence_path: Path
     red_flags_path: Path
+    agentic_run_path: Path
 
 
-class DoclingExtractor:
+class MarkItDownExtractor:
     def __init__(self) -> None:
         self._converter = None
         try:
-            from docling.document_converter import DocumentConverter  # type: ignore
+            from markitdown import MarkItDown  # type: ignore
         except Exception:
-            DocumentConverter = None  # type: ignore
+            MarkItDown = None  # type: ignore
 
-        if DocumentConverter is not None:
+        if MarkItDown is not None:
             try:
-                self._converter = DocumentConverter()
+                self._converter = MarkItDown(enable_plugins=False)
             except Exception:
                 self._converter = None
 
@@ -283,12 +227,20 @@ class DoclingExtractor:
         if not self._converter:
             return None
         try:
-            result = self._converter.convert(str(path))
-            document = getattr(result, "document", None)
-            if document is None:
+            result = self._converter.convert_local(path.resolve())
+            markdown = str(
+                getattr(result, "markdown", None)
+                or getattr(result, "text_content", None)
+                or ""
+            ).strip()
+            if not markdown:
                 return None
-            markdown = document.export_to_markdown() if hasattr(document, "export_to_markdown") else str(document)
-            document_json = document.export_to_dict() if hasattr(document, "export_to_dict") else None
+            document_json = {
+                "backend": "markitdown",
+                "title": str(getattr(result, "title", "") or "").strip(),
+                "source_path": str(path),
+                "text_preview": markdown[:1000],
+            }
             return {
                 "markdown": markdown,
                 "document_json": document_json,
@@ -297,21 +249,34 @@ class DoclingExtractor:
             return None
 
 
-def analyze_workspace(workspace: Path, title: str | None = None) -> AnalysisResult:
+def analyze_workspace(
+    workspace: Path,
+    title: str | None = None,
+    *,
+    ai_callable: AiCallable | None = None,
+    ai_command: str | None = None,
+) -> AnalysisResult:
     workspace = init_workspace(Path(workspace))
     extracted_dir = workspace / "working" / "extracted"
     outputs_dir = workspace / "outputs"
     diagrams_dir = outputs_dir / "diagrams"
     diagrams_dir.mkdir(parents=True, exist_ok=True)
 
+    resolved_ai = resolve_ai_callable(ai_callable, ai_command)
+    if resolved_ai is None:
+        raise RuntimeError(
+            "RFP Architect now requires an AI command bridge for proposal synthesis. "
+            "Set RFP_ARCHITECT_LLM_COMMAND or pass --ai-command."
+        )
+
     documents = load_documents(workspace / "inputs" / "raw")
     write_extracted_artifacts(documents, extracted_dir)
     requirements = extract_requirements(documents)
-    assumptions = build_assumptions(documents, requirements)
-    slides = build_slides(title or workspace.name, requirements, assumptions)
-    coverage_rows = build_coverage_matrix(requirements, slides)
+    assumptions: list[Assumption] = []
+    slides: list[Slide] = []
+    coverage_rows: list[CoverageRow] = []
     specialist_passes = build_specialist_pass_sequence()
-    red_flags = build_red_flags(documents, requirements, assumptions, coverage_rows)
+    red_flags = build_extraction_status_red_flags(documents)
 
     extracted_path = extracted_dir / "documents.json"
     output_paths = output_paths_for_workspace(workspace)
@@ -323,6 +288,27 @@ def analyze_workspace(workspace: Path, title: str | None = None) -> AnalysisResu
     coverage_matrix_path = output_paths["coverage_matrix_path"]
     specialist_sequence_path = output_paths["specialist_sequence_path"]
     red_flags_path = output_paths["red_flags_path"]
+    agentic_run_path = output_paths["agentic_run_path"]
+
+    (
+        requirements,
+        assumptions,
+        slides,
+        coverage_rows,
+        red_flags,
+        agentic_run,
+    ) = run_agentic_review_loop(
+        title=title or workspace.name,
+        workspace=workspace,
+        documents=documents,
+        requirements=requirements,
+        assumptions=assumptions,
+        slides=slides,
+        coverage_rows=coverage_rows,
+        red_flags=red_flags,
+        ai_callable=resolved_ai,
+        diagrams_dir=diagrams_dir,
+    )
 
     extracted_path.write_text(
         json.dumps([document.public_dict() for document in documents], indent=2),
@@ -331,16 +317,22 @@ def analyze_workspace(workspace: Path, title: str | None = None) -> AnalysisResu
     requirements_path.write_text(render_requirements(requirements), encoding="utf-8")
     assumptions_path.write_text(render_assumptions(assumptions), encoding="utf-8")
     slide_pack_path.write_text(render_slides(slides), encoding="utf-8")
-    visual_plan_path.write_text(render_visual_plan(slides), encoding="utf-8")
+    visual_plan_path.write_text(
+        render_visual_plan(
+            slides,
+            visual_strategy=agentic_run.get("visual_strategy") if isinstance(agentic_run, dict) else None,
+            diagram_specs=agentic_run.get("diagram_specs") if isinstance(agentic_run, dict) else None,
+        ),
+        encoding="utf-8",
+    )
     coverage_matrix_path.write_text(render_coverage_matrix(coverage_rows), encoding="utf-8")
     specialist_sequence_path.write_text(render_specialist_pass_sequence(specialist_passes), encoding="utf-8")
     red_flags_path.write_text(render_red_flags(red_flags), encoding="utf-8")
+    agentic_run_path.write_text(json.dumps(agentic_run, indent=2), encoding="utf-8")
     traceability_path.write_text(
         json.dumps([asdict(requirement) for requirement in requirements], indent=2),
         encoding="utf-8",
     )
-
-    render_diagram_specs(slides, diagrams_dir)
 
     return AnalysisResult(
         workspace=workspace,
@@ -352,11 +344,531 @@ def analyze_workspace(workspace: Path, title: str | None = None) -> AnalysisResu
         coverage_matrix_path=coverage_matrix_path,
         specialist_sequence_path=specialist_sequence_path,
         red_flags_path=red_flags_path,
+        agentic_run_path=agentic_run_path,
     )
 
 
+def run_agentic_review_loop(
+    *,
+    title: str,
+    workspace: Path,
+    documents: list[DocumentRecord],
+    requirements: list[Requirement],
+    assumptions: list[Assumption],
+    slides: list[Slide],
+    coverage_rows: list[CoverageRow],
+    red_flags: list[RedFlag],
+    ai_callable: AiCallable,
+    diagrams_dir: Path,
+) -> tuple[list[Requirement], list[Assumption], list[Slide], list[CoverageRow], list[RedFlag], dict[str, object]]:
+    baseline = {
+        "workspace": str(workspace),
+        "requirements": [asdict(item) for item in requirements],
+        "ambiguities": [],
+        "assumptions": [],
+        "slides": [],
+        "coverage_rows": [],
+        "red_flags": [asdict(item) for item in red_flags],
+        "implied_requirements": [],
+        "storyline": [],
+        "visual_strategy": {},
+        "diagram_specs": [],
+    }
+    current = json.loads(json.dumps(baseline))
+    documents_packet = public_document_packet(documents)
+    run: dict[str, object] = {
+        "enabled": True,
+        "workflow_stage": "in_progress",
+        "ready": False,
+        "steps": [],
+    }
+
+    def call_specialist(task: str, *, stage: str = "initial", feedback: str | None = None, trigger: str | None = None) -> dict[str, object]:
+        payload = build_specialist_payload(
+            task=task,
+            title=title,
+            documents=documents_packet,
+            baseline=baseline,
+            current=current,
+            stage=stage,
+            feedback=feedback,
+        )
+        output = ai_callable(payload)
+        if not isinstance(output, dict):
+            raise RuntimeError(f"AI task {task} must return a JSON object.")
+        step: dict[str, object] = {
+            "task": task,
+            "stage": stage,
+            "output_keys": sorted(output.keys()),
+        }
+        if trigger:
+            step["trigger"] = trigger
+        cast_steps(run).append(step)
+        return output
+
+    workflow_start = call_specialist("workflow_conductor", stage="pre_review")
+    run["workflow_stage"] = str(workflow_start.get("stage") or "pre_review")
+
+    requirements_output = call_specialist("requirements_analyst")
+    ai_requirements = normalize_ai_requirements(requirements_output.get("requirements"), documents)
+    ambiguities = normalize_string_list(requirements_output.get("ambiguities"))
+    has_extraction_gap = any(document.status != "extracted" for document in documents)
+    if not ai_requirements and not ambiguities and not has_extraction_gap:
+        raise RuntimeError("requirements_analyst returned no valid requirements.")
+    requirements = ai_requirements
+    current["requirements"] = [asdict(item) for item in requirements]
+    current["ambiguities"] = ambiguities
+    baseline["requirements"] = [asdict(item) for item in requirements]
+    baseline["ambiguities"] = ambiguities
+
+    implied_output = call_specialist("implied_requirements_analyst")
+    implied_requirements = normalize_requirement_fragments(implied_output.get("implied_requirements"), kind="implied", documents=documents)
+    response_implications = normalize_string_list(implied_output.get("response_implications"))
+    if not implied_requirements and response_implications:
+        raise RuntimeError("implied_requirements_analyst returned implications without implied requirements.")
+    requirements = merge_requirements(requirements, implied_requirements)
+    current["requirements"] = [asdict(item) for item in requirements]
+    current["implied_requirements"] = [asdict(item) for item in implied_requirements]
+    current["response_implications"] = response_implications
+
+    assumptions_output = call_specialist("assumptions_guardian")
+    ai_assumptions = normalize_ai_assumptions(assumptions_output.get("assumptions"))
+    if not ai_assumptions:
+        raise RuntimeError("assumptions_guardian returned no valid assumptions.")
+    assumptions = ai_assumptions
+    current["assumptions"] = [asdict(item) for item in assumptions]
+
+    storyboard_output = call_specialist("storyboard_architect")
+    storyline = normalize_storyline(storyboard_output.get("storyline"))
+    if not storyline:
+        raise RuntimeError("storyboard_architect returned no valid storyline.")
+    current["storyline"] = storyline
+    current["narrative_summary"] = str(storyboard_output.get("narrative_summary") or "").strip()
+
+    slides_output = call_specialist("slide_strategist")
+    ai_slides = normalize_ai_slides(slides_output.get("slides"), assumptions)
+    if not ai_slides:
+        raise RuntimeError("slide_strategist returned no valid slides.")
+    slides = apply_ambiguity_slide_guardrails(ai_slides, requirements, ambiguities)
+    current["slides"] = [asdict(item) for item in slides]
+
+    visual_output = call_specialist("visual_strategist")
+    visual_strategy = normalize_visual_strategy(visual_output)
+    if not visual_strategy.get("slide_visuals") and not visual_strategy.get("supplemental_diagrams"):
+        raise RuntimeError("visual_strategist returned no usable visual strategy.")
+    current["visual_strategy"] = visual_strategy
+    expected_diagrams = [
+        item
+        for item in [*visual_strategy.get("slide_visuals", []), *visual_strategy.get("supplemental_diagrams", [])]
+        if isinstance(item, dict) and str(item.get("visual") or "").strip().lower() not in {"", "none"}
+    ]
+
+    diagram_output = call_specialist("diagram_architect")
+    diagram_specs = normalize_diagram_specs(diagram_output.get("diagram_specs"))
+    if expected_diagrams and not diagram_specs:
+        raise RuntimeError("diagram_architect returned no diagram specs.")
+    slides = apply_diagram_architect_output(slides, diagram_output)
+    current["slides"] = [asdict(item) for item in slides]
+    current["diagram_specs"] = diagram_specs
+    render_ai_diagram_specs(diagram_specs, diagrams_dir)
+
+    coverage_output = call_specialist("coverage_mapper")
+    ai_coverage = normalize_ai_coverage_rows(coverage_output.get("coverage_rows"))
+    if requirements and not ai_coverage:
+        raise RuntimeError("coverage_mapper returned no valid coverage rows.")
+    coverage_rows = ai_coverage
+    current["coverage_rows"] = [asdict(item) for item in coverage_rows]
+
+    red_team_output = call_specialist("response_red_team")
+    revision_brief = str(red_team_output.get("revision_brief") or "").strip()
+    revision_applied = False
+    if red_team_output.get("revision_required") and revision_brief:
+        revised_slides_output = call_specialist(
+            "slide_strategist",
+            stage="revision",
+            feedback=revision_brief,
+            trigger=revision_brief,
+        )
+        revised_slides = normalize_ai_slides(revised_slides_output.get("slides"), assumptions)
+        if not revised_slides:
+            raise RuntimeError("slide_strategist revision returned no valid slides.")
+        slides = apply_ambiguity_slide_guardrails(revised_slides, requirements, ambiguities)
+        current["slides"] = [asdict(item) for item in slides]
+        revision_applied = True
+
+    if revision_applied:
+        revised_visuals = call_specialist("visual_strategist", stage="revision", feedback=revision_brief, trigger=revision_brief)
+        visual_strategy = normalize_visual_strategy(revised_visuals)
+        if not visual_strategy.get("slide_visuals") and not visual_strategy.get("supplemental_diagrams"):
+            raise RuntimeError("visual_strategist revision returned no usable visual strategy.")
+        current["visual_strategy"] = visual_strategy
+        expected_diagrams = [
+            item
+            for item in [*visual_strategy.get("slide_visuals", []), *visual_strategy.get("supplemental_diagrams", [])]
+            if isinstance(item, dict) and str(item.get("visual") or "").strip().lower() not in {"", "none"}
+        ]
+
+        revised_diagrams = call_specialist("diagram_architect", stage="revision", feedback=revision_brief, trigger=revision_brief)
+        revised_diagram_specs = normalize_diagram_specs(revised_diagrams.get("diagram_specs"))
+        if expected_diagrams and not revised_diagram_specs:
+            raise RuntimeError("diagram_architect revision returned no diagram specs.")
+        slides = apply_diagram_architect_output(slides, revised_diagrams)
+        current["slides"] = [asdict(item) for item in slides]
+        current["diagram_specs"] = revised_diagram_specs
+        render_ai_diagram_specs(revised_diagram_specs, diagrams_dir)
+
+        revised_coverage = call_specialist("coverage_mapper", stage="revision", feedback=revision_brief, trigger=revision_brief)
+        ai_revised_coverage = normalize_ai_coverage_rows(revised_coverage.get("coverage_rows"))
+        if requirements and not ai_revised_coverage:
+            raise RuntimeError("coverage_mapper revision returned no valid coverage rows.")
+        coverage_rows = ai_revised_coverage
+        current["coverage_rows"] = [asdict(item) for item in coverage_rows]
+
+    red_flag_output = call_specialist("red_flag_auditor")
+    ai_red_flags = normalize_ai_red_flags(red_flag_output.get("red_flags"))
+    red_flags = merge_red_flags(red_flags, ai_red_flags)
+    current["red_flags"] = [asdict(item) for item in red_flags]
+
+    workflow_end = call_specialist("workflow_conductor", stage="final")
+    run["workflow_stage"] = str(workflow_end.get("stage") or "ready_for_human_review")
+    run["ready"] = bool(workflow_end.get("ready", False))
+    if workflow_end.get("missing_passes"):
+        run["missing_passes"] = workflow_end.get("missing_passes")
+    if workflow_end.get("next_artifact"):
+        run["next_artifact"] = workflow_end.get("next_artifact")
+
+    slides = ensure_assumptions_slide(slides, assumptions)
+    renumber_slides(slides)
+    coverage_rows = normalize_ai_coverage_rows(current.get("coverage_rows"))
+    if requirements and not coverage_rows:
+        raise RuntimeError("coverage rows were lost before finalization.")
+    red_flags = merge_red_flags(build_red_flags(documents, requirements, assumptions, coverage_rows, ambiguities), ai_red_flags)
+    current["coverage_rows"] = [asdict(item) for item in coverage_rows]
+    current["red_flags"] = [asdict(item) for item in red_flags]
+    run["ambiguities"] = ambiguities
+    run["implied_requirements"] = [asdict(item) for item in implied_requirements]
+    run["response_implications"] = response_implications
+    run["storyline"] = storyline
+    run["visual_strategy"] = visual_strategy
+    run["diagram_specs"] = diagram_specs if not revision_applied else current.get("diagram_specs", [])
+    return requirements, assumptions, slides, coverage_rows, red_flags, run
+
+
+def cast_steps(run: dict[str, object]) -> list[dict[str, object]]:
+    steps = run.setdefault("steps", [])
+    if not isinstance(steps, list):
+        run["steps"] = []
+    return run["steps"]  # type: ignore[return-value]
+
+
+def normalize_ai_requirements(payload: object, documents: list[DocumentRecord]) -> list[Requirement]:
+    return normalize_requirement_fragments(payload, kind=None, documents=documents)
+
+
+def normalize_requirement_fragments(payload: object, *, kind: str | None, documents: list[DocumentRecord]) -> list[Requirement]:
+    if not isinstance(payload, list):
+        return []
+    default_source = documents[0].path if documents else ""
+    output: list[Requirement] = []
+    for index, item in enumerate(payload, start=1):
+        if not isinstance(item, dict):
+            continue
+        text = str(item.get("text") or "").strip()
+        if not text:
+            continue
+        output.append(
+            Requirement(
+                req_id=f"REQ-{index:03d}",
+                kind=(kind or str(item.get("kind") or "explicit")).strip().lower() or "explicit",
+                category=str(item.get("category") or categorize_sentence(text)).strip().lower() or "general",
+                text=text,
+                source_path=str(item.get("source_path") or default_source),
+                source_excerpt=str(item.get("source_excerpt") or text),
+            )
+        )
+    return output
+
+
+def merge_requirements(primary: list[Requirement], secondary: list[Requirement]) -> list[Requirement]:
+    merged = list(primary)
+    seen = {(item.kind, normalize_sentence(item.text)) for item in primary}
+    next_index = len(primary) + 1
+    for item in secondary:
+        key = (item.kind, normalize_sentence(item.text))
+        if key in seen:
+            continue
+        seen.add(key)
+        merged.append(
+            Requirement(
+                req_id=f"REQ-{next_index:03d}",
+                kind=item.kind,
+                category=item.category,
+                text=item.text,
+                source_path=item.source_path,
+                source_excerpt=item.source_excerpt,
+            )
+        )
+        next_index += 1
+    return merged
+
+
+def normalize_ai_assumptions(payload: object) -> list[Assumption]:
+    if not isinstance(payload, list):
+        return []
+    assumptions: list[Assumption] = []
+    for item in payload:
+        if not isinstance(item, dict):
+            continue
+        statement = str(item.get("statement") or "").strip()
+        reasoning = str(item.get("reasoning") or "").strip()
+        if not statement or not reasoning:
+            continue
+        assumptions.append(Assumption(statement=statement, reasoning=reasoning))
+    return dedupe_assumptions(assumptions)
+
+
+
+def normalize_string_list(payload: object) -> list[str]:
+    if not isinstance(payload, list):
+        return []
+    return [str(item).strip() for item in payload if str(item).strip()]
+
+
+def normalize_storyline(payload: object) -> list[dict[str, str]]:
+    if not isinstance(payload, list):
+        return []
+    output: list[dict[str, str]] = []
+    for item in payload:
+        if not isinstance(item, dict):
+            continue
+        title = str(item.get("title") or "").strip()
+        purpose = str(item.get("purpose") or "").strip()
+        priority = str(item.get("priority") or "supporting").strip().lower() or "supporting"
+        if not title or not purpose:
+            continue
+        output.append({"title": title, "purpose": purpose, "priority": priority})
+    return output
+
+
+def normalize_visual_strategy(payload: object) -> dict[str, list[dict[str, str]] | list[str]]:
+    if not isinstance(payload, dict):
+        return {"slide_visuals": [], "supplemental_diagrams": [], "visual_themes": []}
+    slide_visuals: list[dict[str, str]] = []
+    supplemental_diagrams: list[dict[str, str]] = []
+    for item in payload.get("slide_visuals", []):
+        if not isinstance(item, dict):
+            continue
+        title = str(item.get("title") or "").strip()
+        visual = str(item.get("visual") or "").strip()
+        rationale = str(item.get("rationale") or "").strip()
+        if not title:
+            continue
+        slide_visuals.append({"title": title, "visual": visual, "rationale": rationale})
+    for item in payload.get("supplemental_diagrams", []):
+        if not isinstance(item, dict):
+            continue
+        title = str(item.get("title") or "").strip()
+        visual = str(item.get("visual") or "").strip()
+        purpose = str(item.get("purpose") or "").strip()
+        filename_hint = str(item.get("filename_hint") or "").strip()
+        if not title or not visual:
+            continue
+        supplemental_diagrams.append({"title": title, "visual": visual, "purpose": purpose, "filename_hint": filename_hint})
+    return {
+        "slide_visuals": slide_visuals,
+        "supplemental_diagrams": supplemental_diagrams,
+        "visual_themes": normalize_string_list(payload.get("visual_themes")),
+    }
+
+
+def normalize_diagram_specs(payload: object) -> list[dict[str, str]]:
+    if not isinstance(payload, list):
+        return []
+    output: list[dict[str, str]] = []
+    for item in payload:
+        if not isinstance(item, dict):
+            continue
+        filename = str(item.get("filename") or "").strip()
+        title = str(item.get("title") or "").strip()
+        visual = str(item.get("visual") or "").strip()
+        content = str(item.get("content") or "").strip()
+        if not filename or not title or not content:
+            continue
+        output.append({"filename": filename, "title": title, "visual": visual, "content": content})
+    return output
+
+
+def normalize_ai_slides(payload: object, assumptions: list[Assumption]) -> list[Slide]:
+    if not isinstance(payload, list):
+        return []
+    slides: list[Slide] = []
+    for index, item in enumerate(payload, start=1):
+        if not isinstance(item, dict):
+            continue
+        title = str(item.get("title") or "").strip()
+        message = str(item.get("message") or "").strip()
+        bullets = [str(bullet).strip() for bullet in item.get("bullets", []) if str(bullet).strip()] if isinstance(item.get("bullets"), list) else []
+        visual_raw = item.get("visual")
+        visual = str(visual_raw).strip() if isinstance(visual_raw, str) and str(visual_raw).strip() else None
+        if not title or not message:
+            continue
+        slides.append(Slide(number=index, title=title, message=message, bullets=bullets, visual=visual))
+    return ensure_assumptions_slide(slides, assumptions)
+
+
+def apply_diagram_architect_output(slides: list[Slide], output: dict[str, object]) -> list[Slide]:
+    payload = output.get("slides")
+    if not isinstance(payload, list):
+        return slides
+    by_title = {slide.title.lower(): slide for slide in slides}
+    for item in payload:
+        if not isinstance(item, dict):
+            continue
+        title = str(item.get("title") or "").strip().lower()
+        if not title or title not in by_title:
+            continue
+        visual_raw = item.get("visual")
+        by_title[title].visual = str(visual_raw).strip() if isinstance(visual_raw, str) and str(visual_raw).strip() else None
+    return slides
+
+
+def render_ai_diagram_specs(payload: object, diagrams_dir: Path) -> None:
+    if not isinstance(payload, list):
+        return
+    diagrams_dir.mkdir(parents=True, exist_ok=True)
+    for existing in diagrams_dir.glob("*.md"):
+        existing.unlink()
+    for existing in diagrams_dir.glob("*.mmd"):
+        existing.unlink()
+    for item in payload:
+        if not isinstance(item, dict):
+            continue
+        filename = str(item.get("filename") or "").strip()
+        content = str(item.get("content") or "").strip()
+        if not filename or not content:
+            continue
+        if not filename.endswith(".md"):
+            filename = f"{Path(filename).stem}.md"
+        (diagrams_dir / filename).write_text(content + ("\n" if not content.endswith("\n") else ""), encoding="utf-8")
+
+
+def build_extraction_status_red_flags(documents: list[DocumentRecord]) -> list[RedFlag]:
+    flags: list[RedFlag] = []
+    placeholders = [document for document in documents if document.status != "extracted"]
+    for document in placeholders:
+        flags.append(
+            RedFlag(
+                severity="blocking",
+                title="MarkItDown extraction gap",
+                detail=f"{Path(document.path).name} could not be extracted. MarkItDown extraction or an approved fallback artifact is required before trusting the proposal outputs.",
+            )
+        )
+    return flags
+
+
+def normalize_ai_coverage_rows(payload: object) -> list[CoverageRow]:
+    if not isinstance(payload, list):
+        return []
+    rows: list[CoverageRow] = []
+    for item in payload:
+        if not isinstance(item, dict):
+            continue
+        req_id = str(item.get("req_id") or "").strip()
+        requirement = str(item.get("requirement") or "").strip()
+        category = str(item.get("category") or "general").strip().lower() or "general"
+        status = str(item.get("status") or "not covered").strip().lower() or "not covered"
+        evidence = str(item.get("evidence") or "No mapped slide").strip() or "No mapped slide"
+        if not req_id or not requirement:
+            continue
+        rows.append(CoverageRow(req_id=req_id, requirement=requirement, category=category, status=status, evidence=evidence))
+    return rows
+
+
+def normalize_ai_red_flags(payload: object) -> list[RedFlag]:
+    if not isinstance(payload, list):
+        return []
+    output: list[RedFlag] = []
+    for item in payload:
+        if not isinstance(item, dict):
+            continue
+        severity = str(item.get("severity") or "warning").strip().lower() or "warning"
+        title = str(item.get("title") or "").strip()
+        detail = str(item.get("detail") or "").strip()
+        if not title or not detail:
+            continue
+        output.append(RedFlag(severity=severity, title=title, detail=detail))
+    return output
+
+
+def merge_red_flags(primary: list[RedFlag], secondary: list[RedFlag]) -> list[RedFlag]:
+    merged: list[RedFlag] = []
+    seen: set[tuple[str, str, str]] = set()
+    for flag in [*primary, *secondary]:
+        key = (flag.severity, flag.title, flag.detail)
+        if key in seen:
+            continue
+        seen.add(key)
+        merged.append(flag)
+    return merged
+
+
+def ensure_assumptions_slide(slides: list[Slide], assumptions: list[Assumption]) -> list[Slide]:
+    output = [Slide(number=slide.number, title=slide.title, message=slide.message, bullets=list(slide.bullets), visual=slide.visual) for slide in slides]
+    assumptions_title = "assumptions"
+    for slide in output:
+        if slide.title.strip().lower() == assumptions_title:
+            slide.message = slide.message or "State the proposal assumptions that protect scope and delivery confidence."
+            slide.bullets = [assumption.statement for assumption in assumptions]
+            slide.visual = None
+            return renumber_slides(output)
+    output.append(
+        Slide(
+            number=len(output) + 1,
+            title="Assumptions",
+            message="State the proposal assumptions that protect scope and delivery confidence.",
+            bullets=[assumption.statement for assumption in assumptions],
+            visual=None,
+        )
+    )
+    return renumber_slides(output)
+
+
+def architecture_requirement_is_strong(requirement: Requirement) -> bool:
+    if requirement.category != "architecture":
+        return False
+    lowered = requirement.text.lower()
+    strong_signals = (
+        "architecture",
+        "target-state",
+        "target state",
+        "solution shape",
+        "system landscape",
+        "landscape",
+        "reference architecture",
+    )
+    return any(signal in lowered for signal in strong_signals)
+
+
+def is_architecture_slide(slide: Slide) -> bool:
+    haystack = f"{slide.title} {slide.message} {slide.visual or ''}".lower()
+    return "architecture" in haystack or "landscape" in haystack
+
+
+def apply_ambiguity_slide_guardrails(
+    slides: list[Slide],
+    requirements: list[Requirement],
+    ambiguities: list[str],
+) -> list[Slide]:
+    if not ambiguities:
+        return renumber_slides(slides)
+    if any(architecture_requirement_is_strong(requirement) for requirement in requirements):
+        return renumber_slides(slides)
+    filtered = [slide for slide in slides if not is_architecture_slide(slide)]
+    return renumber_slides(filtered)
+
+
 def load_documents(raw_dir: Path) -> list[DocumentRecord]:
-    extractor = DoclingExtractor()
+    extractor = MarkItDownExtractor()
     documents: list[DocumentRecord] = []
 
     for path in sorted(raw_dir.rglob("*")):
@@ -392,17 +904,18 @@ def load_documents(raw_dir: Path) -> list[DocumentRecord]:
             )
             continue
 
-        if suffix in OPTIONAL_DOCLING_SUFFIXES and extractor.available:
+        if suffix in MARKITDOWN_SUFFIXES and extractor.available:
             payload = extractor.extract(path)
             if payload:
+                structured_content = payload.get("document_json")
                 documents.append(
                     DocumentRecord(
                         path=str(path),
                         suffix=suffix,
                         status="extracted",
                         content=str(payload.get("markdown", "")).strip(),
-                        extraction_method="docling",
-                        structured_content=payload.get("document_json") if isinstance(payload.get("document_json"), dict) else None,
+                        extraction_method="markitdown",
+                        structured_content=structured_content if isinstance(structured_content, dict) else None,
                     )
                 )
                 continue
@@ -414,7 +927,7 @@ def load_documents(raw_dir: Path) -> list[DocumentRecord]:
                 status="placeholder",
                 content=(
                     f"File {path.name} was detected but not text-extracted in this run. "
-                    "Docling is required for this toolkit. If one file still fails on a prepared workstation, add a sidecar text file such as <file>.txt or <file>.md for that document."
+                    "MarkItDown is required for this toolkit. If one file still fails on a prepared workstation, add a sidecar text file such as <file>.txt or <file>.md for that document."
                 ),
                 extraction_method="placeholder",
             )
@@ -442,7 +955,7 @@ def is_sidecar_file(path: Path) -> bool:
     if path.suffix.lower() not in {".txt", ".md"}:
         return False
     candidate = Path(str(path)[: -len(path.suffix)])
-    return candidate.suffix.lower() in OPTIONAL_DOCLING_SUFFIXES and candidate.exists()
+    return candidate.suffix.lower() in MARKITDOWN_SUFFIXES and candidate.exists()
 
 
 def find_sidecar_text(path: Path) -> Path | None:
@@ -516,7 +1029,7 @@ def flatten_json(value: object, lines: list[str], prefix: str = "") -> None:
 
 def extract_requirements(documents: Iterable[DocumentRecord]) -> list[Requirement]:
     requirements: list[Requirement] = []
-    seen: set[str] = set()
+    seen: set[tuple[str, str, str]] = set()
     counter = 1
     for document in documents:
         if document.status != "extracted":
@@ -525,78 +1038,42 @@ def extract_requirements(documents: Iterable[DocumentRecord]) -> list[Requiremen
             normalized = normalize_sentence(sentence)
             if not normalized:
                 continue
-            if not is_requirement_sentence(normalized):
+            if is_requirement_sentence(normalized):
+                category = categorize_sentence(sentence)
+                requirement_key = ("explicit", category, normalized)
+                if requirement_key not in seen:
+                    seen.add(requirement_key)
+                    requirements.append(
+                        Requirement(
+                            req_id=f"REQ-{counter:03d}",
+                            kind="explicit",
+                            category=category,
+                            text=sentence.strip(),
+                            source_path=document.path,
+                            source_excerpt=sentence.strip(),
+                        )
+                    )
+                    counter += 1
+
+            if not is_priority_signal_sentence(normalized):
                 continue
-            if normalized in seen:
-                continue
-            seen.add(normalized)
-            requirements.append(
-                Requirement(
-                    req_id=f"REQ-{counter:03d}",
-                    category=categorize_sentence(sentence),
-                    text=sentence.strip(),
-                    source_path=document.path,
-                    source_excerpt=sentence.strip(),
+            for category in infer_priority_categories(sentence):
+                requirement_key = ("implied", category, normalized)
+                if requirement_key in seen:
+                    continue
+                seen.add(requirement_key)
+                requirements.append(
+                    Requirement(
+                        req_id=f"REQ-{counter:03d}",
+                        kind="implied",
+                        category=category,
+                        text=sentence.strip(),
+                        source_path=document.path,
+                        source_excerpt=sentence.strip(),
+                    )
                 )
-            )
-            counter += 1
+                counter += 1
     return requirements
-
-
-def build_assumptions(documents: list[DocumentRecord], requirements: list[Requirement]) -> list[Assumption]:
-    text_blob = "\n".join(document.content.lower() for document in documents if document.status == "extracted")
-    categories = {requirement.category for requirement in requirements}
-    assumptions: list[Assumption] = []
-
-    if "integration" in categories or any(token in text_blob for token in ("api", "integration", "interface", "erp", "crm")):
-        assumptions.append(
-            Assumption(
-                statement="Required third-party systems, APIs, and interfaces are available, documented, and accessible for integration.",
-                reasoning="The response can only commit to the described integration approach if the referenced platforms expose the necessary interfaces and access methods.",
-            )
-        )
-
-    if "security" in categories or any(token in text_blob for token in ("security", "audit", "access control", "identity")):
-        assumptions.append(
-            Assumption(
-                statement="Client security, identity, and access requirements will be confirmed in enough detail to validate the final control design.",
-                reasoning="The proposal can describe a security approach now, but detailed implementation depends on confirmed policies, access patterns, and approval processes.",
-            )
-        )
-
-    if "migration" in categories or any(token in text_blob for token in ("migration", "current state", "current-state", "legacy", "cutover")):
-        assumptions.append(
-            Assumption(
-                statement="The client will provide current-state documentation, data extracts, and access to knowledgeable SMEs needed to validate migration scope and transition planning.",
-                reasoning="Migration design depends on understanding the current-state estate, data condition, and operational dependencies before delivery commitments can be finalized.",
-            )
-        )
-
-    if "delivery" in categories or "dependency" in categories or any(token in text_blob for token in ("roadmap", "phase", "timeline", "delivery", "dependency")):
-        assumptions.append(
-            Assumption(
-                statement="Client stakeholders will provide timely access to SMEs, decisions, and supporting information needed to shape the phased delivery plan.",
-                reasoning="A realistic delivery roadmap depends on validating scope, dependencies, and sequencing with the people who own the current estate and target priorities.",
-            )
-        )
-
-    if not any(token in text_blob for token in ("aws", "azure", "gcp", "cloud", "on-prem", "on premises", "hosting", "deployment model")):
-        assumptions.append(
-            Assumption(
-                statement="The final hosting and deployment model will be confirmed during discovery and aligned to client standards.",
-                reasoning="The documents analyzed in this run do not define enough hosting detail to lock the solution to one runtime pattern without introducing avoidable delivery risk.",
-            )
-        )
-
-    if not assumptions:
-        assumptions.append(
-            Assumption(
-                statement="The provided RFP documentation reflects the current scope and priorities for the proposal response.",
-                reasoning="A response can only be shaped against the information supplied in the RFP pack, so any later material changes would need to be reflected in the proposal.",
-            )
-        )
-
-    return dedupe_assumptions(assumptions)
 
 
 def dedupe_assumptions(assumptions: list[Assumption]) -> list[Assumption]:
@@ -611,50 +1088,14 @@ def dedupe_assumptions(assumptions: list[Assumption]) -> list[Assumption]:
     return output
 
 
-def build_slides(title: str, requirements: list[Requirement], assumptions: list[Assumption]) -> list[Slide]:
-    categories = {requirement.category for requirement in requirements}
-    slides: list[Slide] = [
-        Slide(
-            number=1,
-            title="Executive Summary",
-            message=f"Response framing for {title}.",
-            bullets=top_requirement_bullets(requirements, fallback="Summarize the client goals, our response posture, and proposal value."),
-            visual=None,
-        ),
-        Slide(
-            number=2,
-            title="Understanding of Client Requirements",
-            message="Show the major requirement themes identified from the RFP pack.",
-            bullets=grouped_requirement_bullets(requirements),
-            visual="heat map" if len(categories) >= 3 else None,
-        ),
-    ]
-
-    for category in ("architecture", "integration", "dependency", "security", "delivery"):
-        if category not in categories:
-            continue
-        config = SLIDE_REGISTRY[category]
-        slides.append(
-            Slide(
-                number=len(slides) + 1,
-                title=config["title"],
-                message=config["message"],
-                bullets=category_bullets(requirements, category, fallback=config["fallback"]),
-                visual=config["visual"],
-            )
-        )
-
-    slides.append(
-        Slide(
-            number=len(slides) + 1,
-            title="Assumptions",
-            message="State the proposal assumptions that protect scope and delivery confidence.",
-            bullets=[assumption.statement for assumption in assumptions],
-            visual=None,
-        )
-    )
-
-    return renumber_slides(slides)
+def slide_supports_category(slide: Slide, category: str) -> bool:
+    if slide.title in {"Executive Summary", "Understanding of Client Requirements", "Assumptions"}:
+        return False
+    haystack = f"{slide.title} {slide.message} {' '.join(slide.bullets)} {slide.visual or ''}".lower()
+    for definition in CATEGORY_DEFINITIONS:
+        if definition["name"] == category:
+            return any(token in haystack for token in definition["coverage_tokens"])
+    return category == "general" and "requirement" in haystack
 
 
 def build_coverage_matrix(requirements: list[Requirement], slides: list[Slide]) -> list[CoverageRow]:
@@ -670,7 +1111,7 @@ def build_coverage_matrix(requirements: list[Requirement], slides: list[Slide]) 
             status = "covered"
             evidence = ", ".join(f"Slide {number}" for number in matched_slides)
         else:
-            thematic_slides = [slide.number for slide in slides if slide.title != "Assumptions" and slide_matches_category(slide, requirement.category)]
+            thematic_slides = [slide.number for slide in slides if slide_supports_category(slide, requirement.category)]
             if thematic_slides:
                 status = "partially covered"
                 evidence = ", ".join(f"Slide {number}" for number in thematic_slides)
@@ -692,12 +1133,15 @@ def build_coverage_matrix(requirements: list[Requirement], slides: list[Slide]) 
 def build_specialist_pass_sequence() -> list[SpecialistPass]:
     return [
         SpecialistPass(1, "Requirements Analyst", "Validate extracted asks, themes, and ambiguities.", ["working/extracted/documents.json", "working/extracted/*.md", "working/extracted/*.json", "outputs/requirements.md"], "Requirement coverage and extraction quality"),
-        SpecialistPass(2, "Assumptions Guardian", "Tighten proposal assumptions and remove non-protective items.", ["working/extracted/*.md", "working/extracted/*.json", "outputs/requirements.md", "outputs/assumptions.md"], "Protective assumptions with clear reasoning"),
-        SpecialistPass(3, "Slide Strategist", "Shape the deck into presentation-quality slide content.", ["outputs/requirements.md", "outputs/assumptions.md", "outputs/slide-pack.md", "outputs/coverage-matrix.md"], "Sharper titles, messages, and bullets"),
-        SpecialistPass(4, "Diagram Architect", "Validate visual choices and diagram alignment.", ["working/extracted/*.md", "working/extracted/*.json", "outputs/visual-plan.md", "outputs/diagrams/*.mmd"], "Only justified visuals with the right type"),
-        SpecialistPass(5, "Coverage Mapper", "Verify every requirement has an answer path.", ["outputs/requirements.md", "outputs/slide-pack.md", "outputs/coverage-matrix.md"], "Requirement-to-slide coverage mapping"),
-        SpecialistPass(6, "Response Red Team", "Challenge unsupported claims, weak slides, and missing evidence.", ["working/extracted/documents.json", "working/extracted/*.md", "working/extracted/*.json", "outputs/slide-pack.md", "outputs/review/red-flags.md"], "Prioritized issues and risks"),
-        SpecialistPass(7, "Red-Flag Auditor", "Summarize blockers and non-blocking risks before human review.", ["outputs/coverage-matrix.md", "outputs/review/red-flags.md", "outputs/traceability.json"], "Clear blockers and warnings for the pursuit team"),
+        SpecialistPass(2, "Implied Requirements Analyst", "Surface hidden asks, implied requirements, and response implications.", ["working/extracted/*.md", "working/extracted/*.json", "outputs/requirements.md", "outputs/traceability.json"], "Hidden requirements and proposal implications"),
+        SpecialistPass(3, "Assumptions Guardian", "Tighten proposal assumptions and remove non-protective items.", ["working/extracted/*.md", "working/extracted/*.json", "outputs/requirements.md", "outputs/assumptions.md"], "Protective assumptions with clear reasoning"),
+        SpecialistPass(4, "Storyboard Architect", "Shape the response narrative before detailed slide drafting.", ["outputs/requirements.md", "outputs/assumptions.md", "outputs/traceability.json", "outputs/review/agentic-run.json"], "Persuasive deck arc and must-have slides"),
+        SpecialistPass(5, "Slide Strategist", "Shape the deck into presentation-quality slide content.", ["outputs/requirements.md", "outputs/assumptions.md", "outputs/slide-pack.md", "outputs/coverage-matrix.md"], "Sharper titles, messages, and bullets"),
+        SpecialistPass(6, "Visual Strategist", "Select the right mix of visuals and supporting diagrams.", ["outputs/slide-pack.md", "outputs/traceability.json", "outputs/review/agentic-run.json"], "Purposeful visual variety across the response"),
+        SpecialistPass(7, "Diagram Architect", "Generate and refine the diagram set in markdown form.", ["working/extracted/*.md", "working/extracted/*.json", "outputs/visual-plan.md", "outputs/diagrams/*.md"], "Only justified visuals with the right type"),
+        SpecialistPass(8, "Coverage Mapper", "Verify every requirement has an answer path.", ["outputs/requirements.md", "outputs/slide-pack.md", "outputs/coverage-matrix.md"], "Requirement-to-slide coverage mapping"),
+        SpecialistPass(9, "Response Red Team", "Challenge unsupported claims, weak slides, and missing evidence.", ["working/extracted/documents.json", "working/extracted/*.md", "working/extracted/*.json", "outputs/slide-pack.md", "outputs/review/red-flags.md"], "Prioritized issues and risks"),
+        SpecialistPass(10, "Red-Flag Auditor", "Summarize blockers and non-blocking risks before human review.", ["outputs/coverage-matrix.md", "outputs/review/red-flags.md", "outputs/traceability.json"], "Clear blockers and warnings for the pursuit team"),
     ]
 
 
@@ -706,6 +1150,7 @@ def build_red_flags(
     requirements: list[Requirement],
     assumptions: list[Assumption],
     coverage_rows: list[CoverageRow],
+    ambiguities: list[str],
 ) -> list[RedFlag]:
     flags: list[RedFlag] = []
 
@@ -714,8 +1159,8 @@ def build_red_flags(
         flags.append(
             RedFlag(
                 severity="blocking",
-                title="Docling extraction gap",
-                detail=f"{Path(document.path).name} could not be extracted. Docling extraction or an approved fallback artifact is required before trusting the proposal outputs.",
+                title="MarkItDown extraction gap",
+                detail=f"{Path(document.path).name} could not be extracted. MarkItDown extraction or an approved fallback artifact is required before trusting the proposal outputs.",
             )
         )
 
@@ -748,26 +1193,36 @@ def build_red_flags(
             )
         )
 
+    for ambiguity in ambiguities:
+        flags.append(
+            RedFlag(
+                severity="warning",
+                title="Requirement ambiguity needs clarification",
+                detail=ambiguity,
+            )
+        )
+
     return flags
-
-
-def render_diagram_specs(slides: Iterable[Slide], diagrams_dir: Path) -> None:
-    for slide in slides:
-        template = VISUAL_TEMPLATES.get(slide.visual or "")
-        if not template:
-            continue
-        filename, content = template
-        (diagrams_dir / filename).write_text(content, encoding="utf-8")
 
 
 def render_requirements(requirements: Iterable[Requirement]) -> str:
     lines = ["Requirements\n"]
-    for requirement in requirements:
-        lines.append(f"{requirement.req_id} | {requirement.category} | {requirement.text}")
-        lines.append(f"  Source: {requirement.source_path}")
-        lines.append("")
-    if len(lines) == 1:
+    requirements = list(requirements)
+    if not requirements:
         lines.append("No explicit requirement sentences were extracted.\n")
+        return "\n".join(lines)
+
+    explicit = [requirement for requirement in requirements if requirement.kind == "explicit"]
+    implied = [requirement for requirement in requirements if requirement.kind == "implied"]
+    for heading, items in (("Explicit requirements", explicit), ("Implied requirements", implied)):
+        if not items:
+            continue
+        lines.append(heading)
+        lines.append("")
+        for requirement in items:
+            lines.append(f"{requirement.req_id} | {requirement.kind} | {requirement.category} | {requirement.text}")
+            lines.append(f"  Source: {requirement.source_path}")
+            lines.append("")
     return "\n".join(lines).strip() + "\n"
 
 
@@ -793,14 +1248,70 @@ def render_slides(slides: Iterable[Slide]) -> str:
     return "\n".join(lines).strip() + "\n"
 
 
-def render_visual_plan(slides: Iterable[Slide]) -> str:
+def render_visual_plan(
+    slides: Iterable[Slide],
+    *,
+    visual_strategy: object | None = None,
+    diagram_specs: object | None = None,
+) -> str:
     lines = ["Visual Plan\n"]
-    visuals = [slide for slide in slides if slide.visual]
-    if not visuals:
+    slide_visuals = []
+    supplemental_diagrams = []
+    visual_themes: list[str] = []
+    if isinstance(visual_strategy, dict):
+        raw_slide_visuals = visual_strategy.get("slide_visuals", [])
+        raw_supplemental = visual_strategy.get("supplemental_diagrams", [])
+        visual_themes = normalize_string_list(visual_strategy.get("visual_themes"))
+        if isinstance(raw_slide_visuals, list):
+            slide_visuals = [item for item in raw_slide_visuals if isinstance(item, dict)]
+        if isinstance(raw_supplemental, list):
+            supplemental_diagrams = [item for item in raw_supplemental if isinstance(item, dict)]
+
+    if visual_themes:
+        lines.append("Visual themes:")
+        for theme in visual_themes:
+            lines.append(f"- {theme}")
+        lines.append("")
+
+    if slide_visuals:
+        lines.append("Primary slide visuals:")
+        for item in slide_visuals:
+            title = str(item.get("title") or "").strip()
+            visual = str(item.get("visual") or "None").strip() or "None"
+            rationale = str(item.get("rationale") or "").strip()
+            lines.append(f"- {title} -> {visual}")
+            if rationale:
+                lines.append(f"  Why: {rationale}")
+        lines.append("")
+    else:
+        visuals = [slide for slide in slides if slide.visual]
+        if visuals:
+            lines.append("Primary slide visuals:")
+            for slide in visuals:
+                lines.append(f"- Slide {slide.number}: {slide.title} -> {slide.visual}")
+            lines.append("")
+
+    if supplemental_diagrams:
+        lines.append("Supplemental diagrams:")
+        for item in supplemental_diagrams:
+            title = str(item.get("title") or "").strip()
+            visual = str(item.get("visual") or "").strip()
+            purpose = str(item.get("purpose") or "").strip()
+            lines.append(f"- {title} -> {visual}")
+            if purpose:
+                lines.append(f"  Purpose: {purpose}")
+        lines.append("")
+
+    normalized_specs = normalize_diagram_specs(diagram_specs)
+    if normalized_specs:
+        lines.append("Generated diagram artifacts:")
+        for item in normalized_specs:
+            lines.append(f"- {item['filename']} ({item['visual'] or 'diagram'})")
+        lines.append("")
+
+    if len(lines) == 1:
         lines.append("No visuals recommended for this slide pack.\n")
         return "\n".join(lines)
-    for slide in visuals:
-        lines.append(f"Slide {slide.number}: {slide.title} -> {slide.visual}")
     return "\n".join(lines).strip() + "\n"
 
 
@@ -841,6 +1352,9 @@ def render_red_flags(flags: Iterable[RedFlag]) -> str:
         for flag in blocking:
             lines.append(f"- {flag.title}: {flag.detail}")
         lines.append("")
+    else:
+        lines.append("No blocking red flags were detected in this run.")
+        lines.append("")
     if warnings:
         lines.append("Warnings:")
         for flag in warnings:
@@ -874,44 +1388,30 @@ def is_requirement_sentence(sentence: str) -> bool:
 
 def categorize_sentence(sentence: str) -> str:
     lowered = sentence.lower()
-    if any(token in lowered for token in ("dependency map", "sequencing", "workstream")):
-        return "dependency"
-    if any(token in lowered for token in ("roadmap", "phase", "delivery milestone", "timeline", "milestone")):
-        return "delivery"
+    scores: dict[str, int] = {}
     for definition in CATEGORY_DEFINITIONS:
-        if any(token in lowered for token in definition["keywords"]):
-            return definition["name"]
-    return "general"
+        matches = sum(1 for token in definition["keywords"] if token in lowered)
+        if matches:
+            scores[definition["name"]] = matches
+    if not scores:
+        return "general"
+
+    priority = ["architecture", "integration", "security", "dependency", "delivery", "governance", "migration", "general"]
+    return max(scores, key=lambda name: (scores[name], -priority.index(name) if name in priority else -999))
 
 
-def top_requirement_bullets(requirements: list[Requirement], fallback: str) -> list[str]:
-    if not requirements:
-        return [fallback]
-    return [requirement.text for requirement in requirements[:3]]
+def is_priority_signal_sentence(sentence: str) -> bool:
+    return any(re.search(pattern, sentence, flags=re.IGNORECASE) for pattern in PRIORITY_SIGNAL_PATTERNS)
 
 
-def grouped_requirement_bullets(requirements: list[Requirement]) -> list[str]:
-    if not requirements:
-        return ["Review the provided client material and summarize the main requirement themes."]
-    grouped: dict[str, int] = {}
-    for requirement in requirements:
-        grouped[requirement.category] = grouped.get(requirement.category, 0) + 1
-    return [f"{category.title()}: {count} requirement(s) detected" for category, count in sorted(grouped.items())]
-
-
-def slide_matches_category(slide: Slide, category: str) -> bool:
-    if slide.title == "Executive Summary":
-        return False
-    haystack = f"{slide.title} {slide.visual or ''}".lower()
-    for definition in CATEGORY_DEFINITIONS:
-        if definition["name"] == category:
-            return any(token in haystack for token in definition["coverage_tokens"])
-    return category == "general" and "requirement" in haystack
-
-
-def category_bullets(requirements: list[Requirement], category: str, fallback: str) -> list[str]:
-    matches = [requirement.text for requirement in requirements if requirement.category == category]
-    return matches or [fallback]
+def infer_priority_categories(sentence: str) -> list[str]:
+    lowered = sentence.lower()
+    categories = [definition["name"] for definition in CATEGORY_DEFINITIONS if any(token in lowered for token in definition["keywords"])]
+    if not categories:
+        return ["architecture"]
+    if "architecture" not in categories and any(token in lowered for token in ("resilience", "future acquisition", "future acquisitions", "scalability", "onboarding", "24x7")):
+        categories.append("architecture")
+    return list(dict.fromkeys(categories))
 
 
 def renumber_slides(slides: list[Slide]) -> list[Slide]:

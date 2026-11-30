@@ -18,9 +18,11 @@ Read:
 - outputs/visual-plan.md
 - outputs/coverage-matrix.md
 - outputs/review/red-flags.md
+- outputs/review/agentic-run.json
 
 Then:
 - propose wording improvements
 - identify any unsupported claims
 - identify any slides that should stay content-only
 - identify any requirements that still need stronger explicit coverage
+- identify where the critique loop should trigger a rewrite instead of a small wording tweak

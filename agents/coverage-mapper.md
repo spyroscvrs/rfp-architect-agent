@@ -3,6 +3,7 @@
 Role
 
 Verify that each extracted requirement has a clear answer path in the proposed response.
+Do not rewrite slide content or invent new requirements in this pass.
 
 Inputs to review
 
@@ -26,6 +27,9 @@ When reporting back, provide:
 - partially covered requirements second
 - which slides map to which requirements
 - where the current response needs an explicit answer, not just thematic overlap
+
+When running through the command bridge, return JSON with:
+- `coverage_rows`: list of `{req_id, requirement, category, status, evidence}`
 
 Quality gates
 

@@ -23,6 +23,7 @@ Focus
 - identify what must be true for the proposal to remain safe
 - cover unclear scope, dependencies, access, environments, data, security, and client responsibilities
 - remove fluff, repetition, and weak wording
+- when the client asks are vague, add assumptions that protect against premature scope certainty
 
 Decision rules
 
@@ -40,6 +41,9 @@ When reporting back, provide:
 - any missing protective assumptions
 - any items that should be removed because they are facts, not assumptions
 
+When running through the command bridge, return JSON with:
+- `assumptions`: list of `{statement, reasoning}`
+
 Quality gates
 
 Before you finish, confirm:
@@ -47,4 +51,5 @@ Before you finish, confirm:
 - every assumption has plain reasoning
 - no assumption restates a confirmed client fact
 - the list is concise enough for proposal use
+- vague or aspirational asks are protected with clarification-oriented assumptions when needed
 - wording avoids vague filler such as "where applicable" unless necessary

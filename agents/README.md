@@ -5,13 +5,16 @@ Front-door agent
 
 Specialist agents
 - requirements-analyst.md
+- implied-requirements-analyst.md
 - assumptions-guardian.md
+- storyboard-architect.md
 - slide-strategist.md
+- visual-strategist.md
 - diagram-architect.md
-- response-red-team.md
 - coverage-mapper.md
-- workflow-conductor.md
+- response-red-team.md
 - red-flag-auditor.md
+- workflow-conductor.md
 
 Recommended usage
 
@@ -21,13 +24,16 @@ Recommended usage
 - Recommended review order:
   1. workflow-conductor (entry gate)
   2. requirements-analyst
-  3. assumptions-guardian
-  4. slide-strategist
-  5. diagram-architect
-  6. coverage-mapper
-  7. response-red-team
-  8. red-flag-auditor
-  9. workflow-conductor (final readiness gate)
+  3. implied-requirements-analyst
+  4. assumptions-guardian
+  5. storyboard-architect
+  6. slide-strategist
+  7. visual-strategist
+  8. diagram-architect
+  9. coverage-mapper
+  10. response-red-team
+  11. red-flag-auditor
+  12. workflow-conductor (final readiness gate)
 
 Shared reporting template for specialist agents
 

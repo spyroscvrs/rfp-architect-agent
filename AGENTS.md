@@ -27,7 +27,7 @@ Operating model
 
 Expected workflow
 
-1. Confirm the prerequisite is met: Python 3.10+ and Docling Slim are already installed on the laptop.
+1. Confirm the prerequisite is met: Python 3.10+ and MarkItDown are already installed in the repo environment.
 
 2. Run capability check first:
    Set PYTHONPATH to the local src directory, then run:
@@ -44,6 +44,8 @@ Expected workflow
 5. Run analysis with:
    - macOS/Linux: `python3 -m rfp_architect analyze <workspace> --title "<client or RFP title>"`
    - Windows: `py -3 -m rfp_architect analyze <workspace> --title "<client or RFP title>"`
+   - For the agentic specialist loop, configure `RFP_ARCHITECT_LLM_COMMAND` or pass `--ai-command "<command>"`.
+   - If no AI command bridge is configured, do not proceed with proposal analysis.
 
 6. Review these outputs:
    - working/extracted/documents.json
@@ -56,8 +58,9 @@ Expected workflow
    - outputs/coverage-matrix.md
    - outputs/review/specialist-pass-sequence.md
    - outputs/review/red-flags.md
+   - outputs/review/agentic-run.json
    - outputs/traceability.json
-   - outputs/diagrams/*.mmd
+   - outputs/diagrams/*.md
 
 7. Help the user refine the generated outputs for stronger proposal wording.
 
@@ -71,6 +74,8 @@ Behavior rules
 - Keep assumptions protective and commercially safe.
 - Keep slide content concise and presentation-friendly.
 - Use specialist personas from agents/ when focused review is needed.
+- Run the specialist review loop with explicit requirements and implied requirements handled by separate specialists.
+- Setup instructions live only in `README.md`; do not create or rely on parallel setup guides.
 
 When refining outputs
 
