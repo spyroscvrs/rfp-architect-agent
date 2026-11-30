@@ -7,8 +7,10 @@ This repo is operated with GitHub Copilot inside VS Code.
 Do not configure provider credentials or a repo-local AI bridge.
 Choose the organization-approved model in the Copilot UI and use this runbook.
 
-Recommended Copilot prompt:
-Run the specialist workflow for this workspace. Start with Workflow Conductor, then review extracted artifacts, validate explicit and implied requirements, draft protective assumptions, shape the deck, choose visuals selectively, draft diagrams in markdown, check coverage, red-team the result, and finish with a red-flag audit.
+Segmentation rule:
+- Do not run the full end-to-end flow from one vague prompt.
+- Complete one phase, report the result, then stop after this phase.
+- Wait for user confirmation before starting the next phase.
 
 Artifacts to review first:
 - working/extracted/documents.json
@@ -20,6 +22,52 @@ Artifacts to review first:
 
 Extracted documents in this run: 1
 Candidate requirements detected: 4
+
+Phase 1 - Workspace and extraction review
+Prompt:
+Review the extracted artifacts, confirm the workspace structure, and summarize any extraction gaps or blockers. Stop after this phase.
+Files expected in this phase:
+- working/extracted/documents.json
+- working/extracted/*.md
+- working/extracted/*.json
+- outputs/requirements.md
+- outputs/review/red-flags.md
+- outputs/review/workflow-status.json
+
+Phase 2 - Requirement framing
+Prompt:
+Summarize the explicit requirements, implied requirements, and technical drivers from the extracted artifacts. Stop after this phase.
+Files to review or refine in this phase:
+- outputs/requirements.md
+- outputs/traceability.json
+
+Phase 3 - Assumptions only
+Prompt:
+Draft a rich technical assumptions set, focused on architecture, integration, security, environments, testing, migration, and delivery prerequisites. Stop after this phase.
+Primary file to improve in this phase:
+- outputs/assumptions.md
+
+Phase 4 - Storyboard and slide drafting
+Prompt:
+Draft a richer technology-focused slide pack that scales with the RFP size. Favor solution architecture, integration, security, engineering, deployment, migration, and development approach. Stop after this phase.
+Primary file to improve in this phase:
+- outputs/slide-pack.md
+
+Phase 5 - Visuals and diagrams
+Prompt:
+Recommend and draft only the justified markdown diagrams for the current slide pack. Keep the focus on architecture, integration, data flow, environments, and sequencing. Stop after this phase.
+Primary files to improve in this phase:
+- outputs/visual-plan.md
+- outputs/diagrams/*.md
+
+Phase 6 - Red-team and revision
+Prompt:
+Red-team the current response pack, identify weak or generic technical content, revise the draft, and then stop after this phase.
+Files to review and revise in this phase:
+- outputs/assumptions.md
+- outputs/slide-pack.md
+- outputs/visual-plan.md
+- outputs/review/red-flags.md
 
 Specialist order:
 - Step 1: Workflow Conductor — Gate the workspace before specialist drafting starts.

@@ -10,6 +10,8 @@ Operating model
 - Use the local Python toolkit in this repo instead of inventing your own file layout.
 - Treat this repo as evidence-first: extract facts first, then draft content.
 - Keep client facts separate from proposal assumptions.
+- Do not continue into the next major phase unless the user asks or confirms.
+- Favor technology, solution architecture, integration, engineering, testing, environments, migration, and delivery mechanics over commercial material unless the user explicitly asks for commercial content.
 - Keep assumptions simple: each item must contain only:
   - Assumption
   - Reasoning
@@ -61,6 +63,7 @@ Expected workflow
    - outputs/traceability.json
 
 7. Use GitHub Copilot in VS Code to run the specialist workflow from those artifacts.
+8. Stop after each major phase and wait for user confirmation before proceeding.
 
 Behavior rules
 

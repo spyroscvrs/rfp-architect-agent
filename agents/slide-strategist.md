@@ -19,6 +19,8 @@ Focus
 - keep assumptions and risks readable in proposal form
 - remove generic filler
 - make each slide say how we will address the client requirement or concern
+- prioritize technology, architecture, integration, engineering, migration, testing, environments, and delivery mechanics over commercial talking points
+- expand the pack when the RFP is broad or technically dense instead of forcing a too-small deck
 - do not choose the diagram family; that belongs to Visual Strategist and Diagram Architect
 
 Decision rules
@@ -30,6 +32,7 @@ Decision rules
 - shorten bullets until they sound presentation-ready rather than note-dump ready
 - descriptive wording is not enough; slides should sound like an actual vendor response
 - when the source material is vague, prefer discovery, clarification, outcomes, and next-step commitment over premature architecture specificity
+- every substantial technical area should get enough space to be credible; do not compress architecture, integration, security, delivery, and migration into a handful of thin slides
 
 Output contract
 

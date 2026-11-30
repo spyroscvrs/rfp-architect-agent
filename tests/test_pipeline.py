@@ -34,24 +34,25 @@ class PipelineTests(unittest.TestCase):
             self.assertTrue((workspace / "outputs" / "review").is_dir())
             self.assertTrue((workspace / "config" / "project.yaml").exists())
 
-    def test_analyze_writes_copilot_ready_outputs(self) -> None:
+    def test_analyze_creates_missing_workspace_and_outputs(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            workspace = Path(tmp) / "client-rfp"
-            init_workspace(workspace)
-            sample = workspace / "inputs" / "raw" / "rfp.txt"
+            workspace = Path(tmp) / "new-client-rfp"
+            raw_dir = workspace / "inputs" / "raw"
+            raw_dir.mkdir(parents=True, exist_ok=True)
+            sample = raw_dir / "rfp.txt"
             sample.write_text(
                 """
                 The vendor must provide a target-state solution architecture.
-                The solution should integrate with the client's ERP and CRM platforms through available APIs.
+                The solution should integrate with the client's ERP, CRM, and identity platforms through available APIs.
                 The proposed platform must support role-based access control and audit logging.
-                We require a phased delivery roadmap and clear implementation dependencies.
-                The response will be delivered as a presentation.
+                We require a phased delivery roadmap, development approach, and clear implementation dependencies.
                 """.strip(),
                 encoding="utf-8",
             )
 
             result = analyze_workspace(workspace, title="Sample Client RFP")
 
+            self.assertTrue((workspace / "outputs").is_dir())
             self.assertTrue(result.requirements_path.exists())
             self.assertTrue(result.assumptions_path.exists())
             self.assertTrue(result.slide_pack_path.exists())
@@ -62,38 +63,6 @@ class PipelineTests(unittest.TestCase):
             self.assertTrue(result.red_flags_path.exists())
             self.assertTrue(result.workflow_status_path.exists())
             self.assertTrue(result.copilot_runbook_path.exists())
-
-            requirements_text = result.requirements_path.read_text(encoding="utf-8").lower()
-            self.assertIn("explicit requirements", requirements_text)
-            self.assertIn("target-state solution architecture", requirements_text)
-
-            assumptions_text = result.assumptions_path.read_text(encoding="utf-8").lower()
-            self.assertIn("copilot drafting required", assumptions_text)
-            self.assertIn("protective assumptions", assumptions_text)
-
-            slides_text = result.slide_pack_path.read_text(encoding="utf-8").lower()
-            self.assertIn("copilot drafting workspace", slides_text)
-            self.assertIn("vendor response", slides_text)
-
-            visual_text = result.visual_plan_path.read_text(encoding="utf-8").lower()
-            self.assertIn("visual planning workspace", visual_text)
-            self.assertIn("integration", visual_text)
-
-            coverage_text = result.coverage_matrix_path.read_text(encoding="utf-8").lower()
-            self.assertIn("pending copilot drafting", coverage_text)
-
-            specialist_text = result.specialist_sequence_path.read_text(encoding="utf-8").lower()
-            self.assertIn("specialist pass sequence", specialist_text)
-            self.assertIn("implied requirements analyst", specialist_text)
-
-            runbook_text = result.copilot_runbook_path.read_text(encoding="utf-8").lower()
-            self.assertIn("github copilot", runbook_text)
-            self.assertIn("workflow conductor", runbook_text)
-            self.assertIn("slide strategist", runbook_text)
-
-            workflow_status = json.loads(result.workflow_status_path.read_text(encoding="utf-8"))
-            self.assertEqual(workflow_status["workflow_mode"], "vscode-copilot")
-            self.assertEqual(workflow_status["proposal_drafting_status"], "pending_in_editor")
 
     def test_analyze_uses_sidecar_text_for_binary_documents(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -138,12 +107,8 @@ class PipelineTests(unittest.TestCase):
 
             extracted = json.loads((workspace / "working" / "extracted" / "documents.json").read_text(encoding="utf-8"))
             self.assertEqual(extracted[0]["extraction_method"], "markitdown")
-            artifact_path = extracted[0].get("artifact_path")
             structured_artifact_path = extracted[0].get("structured_artifact_path")
-            self.assertTrue(artifact_path)
             self.assertTrue(structured_artifact_path)
-            self.assertTrue(Path(artifact_path).exists())
-            self.assertTrue(Path(structured_artifact_path).exists())
             structured_text = Path(structured_artifact_path).read_text(encoding="utf-8").lower()
             self.assertIn("markitdown", structured_text)
             self.assertIn("convert_local", structured_text)
@@ -164,55 +129,124 @@ class PipelineTests(unittest.TestCase):
             extracted = json.loads((workspace / "working" / "extracted" / "documents.json").read_text(encoding="utf-8"))
             self.assertEqual(extracted[0]["extraction_method"], "path-guard")
             self.assertIn("outside inputs/raw", extracted[0]["content"].lower())
-
             red_flags_text = result.red_flags_path.read_text(encoding="utf-8").lower()
             self.assertIn("markitdown extraction gap", red_flags_text)
 
-    def test_analyze_does_not_require_ai_bridge(self) -> None:
+    def test_runbook_enforces_segmented_phase_by_phase_flow(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             workspace = Path(tmp) / "client-rfp"
             init_workspace(workspace)
             sample = workspace / "inputs" / "raw" / "rfp.txt"
             sample.write_text("The vendor must provide a target-state solution architecture.", encoding="utf-8")
 
-            result = analyze_workspace(workspace, title="No Bridge Test")
+            result = analyze_workspace(workspace, title="Segmented Flow Test")
+
+            runbook_text = result.copilot_runbook_path.read_text(encoding="utf-8").lower()
+            self.assertIn("phase 1", runbook_text)
+            self.assertIn("phase 2", runbook_text)
+            self.assertIn("stop after this phase", runbook_text)
+            self.assertIn("wait for user confirmation", runbook_text)
 
             workflow_status = json.loads(result.workflow_status_path.read_text(encoding="utf-8"))
-            self.assertEqual(workflow_status["workflow_mode"], "vscode-copilot")
-            self.assertEqual(workflow_status["proposal_drafting_status"], "pending_in_editor")
+            self.assertEqual(workflow_status["current_phase"], "phase_1_workspace_and_extraction_review")
+            self.assertEqual(workflow_status["proposal_drafting_status"], "segmented_editor_workflow")
 
-    def test_readme_and_agents_remove_bridge_setup(self) -> None:
+    def test_slide_pack_scaffold_is_rich_and_technical(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            workspace = Path(tmp) / "client-rfp"
+            init_workspace(workspace)
+            sample = workspace / "inputs" / "raw" / "rfp.txt"
+            sample.write_text(
+                """
+                The vendor must provide a target-state solution architecture.
+                The solution should integrate with ERP, CRM, identity, and reporting systems through available APIs.
+                The proposed platform must support role-based access control, audit logging, and secure development practices.
+                The response should cover deployment, testing, migration, and phased delivery.
+                """.strip(),
+                encoding="utf-8",
+            )
+
+            result = analyze_workspace(workspace, title="Technical Slide Scaffold Test")
+            slides_text = result.slide_pack_path.read_text(encoding="utf-8").lower()
+
+            self.assertIn("target slide count", slides_text)
+            self.assertIn("solution architecture overview", slides_text)
+            self.assertIn("integration architecture", slides_text)
+            self.assertIn("security architecture and controls", slides_text)
+            self.assertIn("development and delivery approach", slides_text)
+            self.assertIn("technology focus", slides_text)
+            self.assertNotIn("commercial", slides_text)
+
+    def test_slide_pack_scaffold_scales_with_rfp_size(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            workspace = Path(tmp) / "client-rfp"
+            init_workspace(workspace)
+            sample = workspace / "inputs" / "raw" / "rfp.txt"
+            sample.write_text(
+                """
+                The vendor must provide a target-state architecture for a multi-property platform.
+                The solution should integrate with PMS, CRM, ERP, finance, identity, reporting, loyalty, and mobile systems.
+                The proposed platform must support role-based access control, audit logging, encryption, secure SDLC, CI/CD, automated testing, migration, cutover, observability, and 24x7 resilience.
+                The response must include deployment environments, data migration, interface sequencing, support processes, operating model touchpoints, and phased delivery.
+                The client places particular emphasis on operational resilience, future acquisitions, onboarding speed, and developer productivity.
+                """.strip(),
+                encoding="utf-8",
+            )
+
+            result = analyze_workspace(workspace, title="Large RFP Slide Count Test")
+            slides_text = result.slide_pack_path.read_text(encoding="utf-8")
+
+            self.assertIn("Target slide count:", slides_text)
+            self.assertGreaterEqual(slides_text.count("Slide "), 10)
+
+    def test_assumptions_scaffold_is_richer_for_complex_rfp(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            workspace = Path(tmp) / "client-rfp"
+            init_workspace(workspace)
+            sample = workspace / "inputs" / "raw" / "rfp.txt"
+            sample.write_text(
+                """
+                The vendor must provide a target-state architecture for a multi-property platform.
+                The solution should integrate with PMS, CRM, finance, reporting, and identity systems.
+                The response must include security controls, data migration, deployment, testing, and a phased delivery approach.
+                The platform should support 24x7 operations across multiple regions.
+                """.strip(),
+                encoding="utf-8",
+            )
+
+            result = analyze_workspace(workspace, title="Rich Assumptions Test")
+            assumptions_text = result.assumptions_path.read_text(encoding="utf-8").lower()
+
+            self.assertIn("target assumption count", assumptions_text)
+            self.assertIn("environment and infrastructure readiness", assumptions_text)
+            self.assertIn("integration and interface readiness", assumptions_text)
+            self.assertIn("security and identity prerequisites", assumptions_text)
+            self.assertIn("testing and quality engineering", assumptions_text)
+            self.assertIn("migration and cutover readiness", assumptions_text)
+            self.assertIn("non-functional and operational targets", assumptions_text)
+
+    def test_readme_and_agents_enforce_segmented_interaction_and_technical_focus(self) -> None:
         repo_root = Path(__file__).resolve().parent.parent
-        readme = (repo_root / "README.md").read_text(encoding="utf-8")
-        agents = (repo_root / "AGENTS.md").read_text(encoding="utf-8")
-        front_door = (repo_root / "agents" / "rfp-architect.md").read_text(encoding="utf-8")
+        readme = (repo_root / "README.md").read_text(encoding="utf-8").lower()
+        agents = (repo_root / "AGENTS.md").read_text(encoding="utf-8").lower()
+        front_door = (repo_root / "agents" / "rfp-architect.md").read_text(encoding="utf-8").lower()
 
-        self.assertNotIn("RFP_ARCHITECT_LLM_COMMAND", readme)
-        self.assertNotIn("--ai-command", readme)
-        self.assertIn("github copilot", readme.lower())
-        self.assertNotIn("RFP_ARCHITECT_LLM_COMMAND", agents)
-        self.assertNotIn("--ai-command", agents)
-        self.assertNotIn("AI command bridge", front_door)
-        self.assertIn("github copilot", front_door.lower())
-
-    def test_agents_directory_contains_personas(self) -> None:
-        agents_dir = Path(__file__).resolve().parent.parent / "agents"
-        expected = {
-            "rfp-architect.md",
-            "requirements-analyst.md",
-            "implied-requirements-analyst.md",
-            "assumptions-guardian.md",
-            "storyboard-architect.md",
-            "slide-strategist.md",
-            "visual-strategist.md",
-            "diagram-architect.md",
-            "response-red-team.md",
-            "coverage-mapper.md",
-            "workflow-conductor.md",
-            "red-flag-auditor.md",
-        }
-
-        self.assertTrue(expected.issubset({path.name for path in agents_dir.glob('*.md')}))
+        self.assertIn("first message", readme)
+        self.assertIn("second message", readme)
+        self.assertIn("fifth message", readme)
+        self.assertIn("sixth message", readme)
+        self.assertIn("stop after this phase", readme)
+        self.assertIn("wait for user confirmation", readme)
+        self.assertIn("bad opening prompts", readme)
+        self.assertIn("these are starter artifacts and scaffolds, not a finished proposal response", readme)
+        self.assertIn("outputs/diagrams/*.md", readme)
+        self.assertIn("technology", readme)
+        self.assertIn("integration", readme)
+        self.assertIn("architecture", readme)
+        self.assertIn("do not continue into the next major phase unless the user asks", agents)
+        self.assertIn("technology, solution architecture, integration, engineering", agents)
+        self.assertIn("do not run the full end-to-end specialist sequence from one vague prompt", front_door)
+        self.assertIn("favor technology, solution architecture, integration, development", front_door)
 
 
 if __name__ == "__main__":

@@ -15,6 +15,19 @@ What good looks like:
 - protective assumptions only
 - no invented client facts
 - explicit reasoning tied to missing information, dependencies, security, migration, or delivery uncertainty
+- technical and delivery assumptions first; avoid commercial filler unless the user explicitly asks for it
+
+Target assumption count: 11
+
+Minimum technical assumption buckets to cover:
+- Environment and infrastructure readiness
+- Integration and interface readiness
+- Security and identity prerequisites
+- Migration and cutover readiness
+- Data quality and information readiness
+- Testing and quality engineering
+- Non-functional and operational targets
+- Delivery governance, SMEs, and decision turnaround
 
 Priority assumption areas to cover:
 - hosting constraints, NFR targets, resilience expectations, and scale assumptions

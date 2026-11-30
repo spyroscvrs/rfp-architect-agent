@@ -8,6 +8,8 @@ Focus:
 - keep visuals only where they help
 - separate client facts from proposal assumptions
 - respect the coverage matrix and red-flag report
+- favor technology, solution architecture, integration, engineering, testing, migration, and deployment depth over commercial positioning
+- keep the response segmented: improve only the requested phase and stop
 
 Read:
 - working/extracted/*.md

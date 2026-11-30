@@ -388,15 +388,16 @@ def build_workflow_status(
         "title": title,
         "workspace": str(workspace),
         "workflow_mode": "vscode-copilot",
-        "proposal_drafting_status": "pending_in_editor",
+        "proposal_drafting_status": "segmented_editor_workflow",
+        "current_phase": "phase_1_workspace_and_extraction_review",
         "extracted_document_count": len(documents),
         "candidate_requirement_count": len(requirements),
         "blocking_red_flag_count": sum(1 for flag in red_flags if flag.severity == "blocking"),
         "warning_red_flag_count": sum(1 for flag in red_flags if flag.severity != "blocking"),
         "next_steps": [
             "Open outputs/review/copilot-runbook.md in VS Code.",
-            "Use GitHub Copilot in the editor panel to follow the specialist sequence.",
-            "Review working/extracted/*.md before accepting any drafted response content.",
+            "Complete Phase 1 only, then stop and review the extracted evidence.",
+            "Wait for user confirmation before moving into the next major drafting phase.",
         ],
     }
 
@@ -419,6 +420,149 @@ def unique_requirement_categories(requirements: list[Requirement]) -> list[str]:
     return ordered
 
 
+def estimate_target_slide_count(requirements: list[Requirement]) -> int:
+    categories = unique_requirement_categories(requirements)
+    explicit_count = sum(1 for item in requirements if item.kind == "explicit")
+    implied_count = sum(1 for item in requirements if item.kind == "implied")
+    target = 7 + len(categories) + max(0, explicit_count - 3) // 2 + max(0, implied_count)
+    return max(8, min(18, target))
+
+
+def estimate_target_assumption_count(requirements: list[Requirement]) -> int:
+    categories = unique_requirement_categories(requirements)
+    explicit_count = sum(1 for item in requirements if item.kind == "explicit")
+    target = 6 + len(categories) + max(0, explicit_count - 2) // 2
+    return max(8, min(16, target))
+
+
+def build_technical_slide_outline(requirements: list[Requirement]) -> list[dict[str, str]]:
+    categories = unique_requirement_categories(requirements)
+    outlines: list[dict[str, str]] = [
+        {
+            "title": "Executive Summary",
+            "focus": "State the technical response, target outcomes, and why the proposed solution approach is credible.",
+            "visual": "None",
+        },
+        {
+            "title": "Client Technical Drivers and Scope",
+            "focus": "Summarize the extracted technology, integration, security, delivery, and migration drivers without repeating raw RFP wording.",
+            "visual": "None",
+        },
+        {
+            "title": "Solution Architecture Overview",
+            "focus": "Explain the proposed target-state architecture, service boundaries, and how the solution addresses the core technical objectives.",
+            "visual": "architecture diagram",
+        },
+    ]
+
+    if "integration" in categories or "architecture" in categories:
+        outlines.append(
+            {
+                "title": "Integration Architecture",
+                "focus": "Describe integration patterns, interface responsibilities, API approach, and how the platform connects to surrounding systems.",
+                "visual": "integration diagram",
+            }
+        )
+        outlines.append(
+            {
+                "title": "Data and Interface Flows",
+                "focus": "Show how data moves across core systems, what critical interfaces exist, and where orchestration or transformation is needed.",
+                "visual": "sequence diagram",
+            }
+        )
+
+    if "security" in categories or "architecture" in categories:
+        outlines.append(
+            {
+                "title": "Security Architecture and Controls",
+                "focus": "Cover identity, access control, auditability, environment separation, and the control posture required by the client context.",
+                "visual": "heat map",
+            }
+        )
+
+    outlines.append(
+        {
+            "title": "Development and Delivery Approach",
+            "focus": "Explain engineering approach, development lifecycle, solution build method, testing cadence, and delivery governance from a technical perspective.",
+            "visual": "roadmap",
+        }
+    )
+    outlines.append(
+        {
+            "title": "Environment, DevOps, and Release Architecture",
+            "focus": "Describe environment strategy, CI/CD expectations, deployment controls, and release-management mechanics needed for safe implementation.",
+            "visual": "workflow diagram",
+        }
+    )
+
+    if "migration" in categories or "dependency" in categories:
+        outlines.append(
+            {
+                "title": "Migration and Transition Strategy",
+                "focus": "Address migration scope, cutover planning, coexistence, and transition sequencing in technical terms.",
+                "visual": "workflow diagram",
+            }
+        )
+
+    if "dependency" in categories or "delivery" in categories:
+        outlines.append(
+            {
+                "title": "Dependencies and Sequencing",
+                "focus": "Identify system, environment, interface, and workstream dependencies that affect build and deployment sequencing.",
+                "visual": "dependency map",
+            }
+        )
+
+    outlines.append(
+        {
+            "title": "Testing, Quality Engineering, and Acceptance",
+            "focus": "Define technical testing coverage, integration proving, quality controls, and what must be validated before acceptance.",
+            "visual": "None",
+        }
+    )
+    outlines.append(
+        {
+            "title": "Assumptions and Open Technical Points",
+            "focus": "Capture the assumptions, unresolved technical questions, and information gaps that still affect architecture and delivery confidence.",
+            "visual": "None",
+        }
+    )
+
+    target = estimate_target_slide_count(requirements)
+    deep_dive_pool = [
+        {
+            "title": "Service Decomposition and Platform Components",
+            "focus": "Break down the major platform components, responsibilities, and the rationale for their separation.",
+            "visual": "architecture diagram",
+        },
+        {
+            "title": "Integration Contracts and API Strategy",
+            "focus": "Describe API styles, contract ownership, error-handling, and interface governance expectations.",
+            "visual": "integration diagram",
+        },
+        {
+            "title": "Non-Functional Architecture",
+            "focus": "Address resilience, scale, recoverability, observability, and runtime operational expectations.",
+            "visual": "architecture diagram",
+        },
+        {
+            "title": "Operational Support and Handover",
+            "focus": "Explain technical support boundaries, monitoring expectations, release handover, and production readiness criteria.",
+            "visual": "operating model view",
+        },
+    ]
+
+    seen_titles = {item["title"] for item in outlines}
+    for candidate in deep_dive_pool:
+        if len(outlines) >= target:
+            break
+        if candidate["title"] in seen_titles:
+            continue
+        outlines.append(candidate)
+        seen_titles.add(candidate["title"])
+    return outlines[:target]
+
+
 def render_assumptions_scaffold(requirements: list[Requirement]) -> str:
     lines = [
         "Assumptions\n",
@@ -437,8 +581,21 @@ def render_assumptions_scaffold(requirements: list[Requirement]) -> str:
         "- protective assumptions only",
         "- no invented client facts",
         "- explicit reasoning tied to missing information, dependencies, security, migration, or delivery uncertainty",
+        "- technical and delivery assumptions first; avoid commercial filler unless the user explicitly asks for it",
         "",
     ]
+    lines.append(f"Target assumption count: {estimate_target_assumption_count(requirements)}")
+    lines.append("")
+    lines.append("Minimum technical assumption buckets to cover:")
+    lines.append("- Environment and infrastructure readiness")
+    lines.append("- Integration and interface readiness")
+    lines.append("- Security and identity prerequisites")
+    lines.append("- Migration and cutover readiness")
+    lines.append("- Data quality and information readiness")
+    lines.append("- Testing and quality engineering")
+    lines.append("- Non-functional and operational targets")
+    lines.append("- Delivery governance, SMEs, and decision turnaround")
+    lines.append("")
     categories = unique_requirement_categories(requirements)
     if categories:
         lines.append("Priority assumption areas to cover:")
@@ -462,26 +619,25 @@ def render_assumptions_scaffold(requirements: list[Requirement]) -> str:
 
 
 def render_slide_pack_scaffold(requirements: list[Requirement]) -> str:
+    slide_outline = build_technical_slide_outline(requirements)
     lines = [
-        "Slide Pack - Copilot Drafting Workspace\n",
+        "Slide Pack - Technical Copilot Drafting Workspace\n",
         "This file is a drafting scaffold, not a finished vendor response.",
         "",
         "Use GitHub Copilot to turn the extracted evidence into a response-ready deck.",
         "Every substantive slide should explain how the vendor will address the requirement or concern.",
+        "Technology focus: favor solution architecture, integration, security, environments, engineering, testing, migration, and delivery mechanics over pricing or procurement material unless the user explicitly asks otherwise.",
         "",
-        "Suggested baseline deck:",
-        "1. Executive Summary",
-        "2. Understanding of Client Requirements",
-        "3. Assumptions",
+        f"Target slide count: {estimate_target_slide_count(requirements)}",
+        "",
+        "Suggested technical slide sequence:",
         "",
     ]
-    for category in unique_requirement_categories(requirements):
-        definition = category_definition(category)
-        if definition is None:
-            continue
-        lines.append(f"Recommended slide: {definition['starter_slide']}")
-        lines.append(f"  Category: {category}")
-        lines.append("  Drafting note: explain the vendor response, not just the client ask.")
+    for index, slide in enumerate(slide_outline, start=1):
+        lines.append(f"Slide {index}: {slide['title']}")
+        lines.append(f"  Focus: {slide['focus']}")
+        lines.append(f"  Visual: {slide['visual']}")
+        lines.append("  Drafting note: make the content response-ready and technically specific, not generic or procurement-led.")
         lines.append("")
     lines.append("Review rule: if the client material is vague, prefer discovery and clarification slides over premature architecture commitments.")
     return "\n".join(lines).strip() + "\n"
@@ -528,8 +684,10 @@ def render_copilot_runbook(
         "Do not configure provider credentials or a repo-local AI bridge.",
         "Choose the organization-approved model in the Copilot UI and use this runbook.",
         "",
-        "Recommended Copilot prompt:",
-        "Run the specialist workflow for this workspace. Start with Workflow Conductor, then review extracted artifacts, validate explicit and implied requirements, draft protective assumptions, shape the deck, choose visuals selectively, draft diagrams in markdown, check coverage, red-team the result, and finish with a red-flag audit.",
+        "Segmentation rule:",
+        "- Do not run the full end-to-end flow from one vague prompt.",
+        "- Complete one phase, report the result, then stop after this phase.",
+        "- Wait for user confirmation before starting the next phase.",
         "",
         "Artifacts to review first:",
         "- working/extracted/documents.json",
@@ -541,6 +699,52 @@ def render_copilot_runbook(
         "",
         f"Extracted documents in this run: {len(documents)}",
         f"Candidate requirements detected: {len(requirements)}",
+        "",
+        "Phase 1 - Workspace and extraction review",
+        "Prompt:",
+        "Review the extracted artifacts, confirm the workspace structure, and summarize any extraction gaps or blockers. Stop after this phase.",
+        "Files expected in this phase:",
+        "- working/extracted/documents.json",
+        "- working/extracted/*.md",
+        "- working/extracted/*.json",
+        "- outputs/requirements.md",
+        "- outputs/review/red-flags.md",
+        "- outputs/review/workflow-status.json",
+        "",
+        "Phase 2 - Requirement framing",
+        "Prompt:",
+        "Summarize the explicit requirements, implied requirements, and technical drivers from the extracted artifacts. Stop after this phase.",
+        "Files to review or refine in this phase:",
+        "- outputs/requirements.md",
+        "- outputs/traceability.json",
+        "",
+        "Phase 3 - Assumptions only",
+        "Prompt:",
+        "Draft a rich technical assumptions set, focused on architecture, integration, security, environments, testing, migration, and delivery prerequisites. Stop after this phase.",
+        "Primary file to improve in this phase:",
+        "- outputs/assumptions.md",
+        "",
+        "Phase 4 - Storyboard and slide drafting",
+        "Prompt:",
+        "Draft a richer technology-focused slide pack that scales with the RFP size. Favor solution architecture, integration, security, engineering, deployment, migration, and development approach. Stop after this phase.",
+        "Primary file to improve in this phase:",
+        "- outputs/slide-pack.md",
+        "",
+        "Phase 5 - Visuals and diagrams",
+        "Prompt:",
+        "Recommend and draft only the justified markdown diagrams for the current slide pack. Keep the focus on architecture, integration, data flow, environments, and sequencing. Stop after this phase.",
+        "Primary files to improve in this phase:",
+        "- outputs/visual-plan.md",
+        "- outputs/diagrams/*.md",
+        "",
+        "Phase 6 - Red-team and revision",
+        "Prompt:",
+        "Red-team the current response pack, identify weak or generic technical content, revise the draft, and then stop after this phase.",
+        "Files to review and revise in this phase:",
+        "- outputs/assumptions.md",
+        "- outputs/slide-pack.md",
+        "- outputs/visual-plan.md",
+        "- outputs/review/red-flags.md",
         "",
         "Specialist order:",
     ]

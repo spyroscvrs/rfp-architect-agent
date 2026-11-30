@@ -2,14 +2,15 @@
   "title": "Sample Client RFP",
   "workspace": "examples/sample-client-rfp",
   "workflow_mode": "vscode-copilot",
-  "proposal_drafting_status": "pending_in_editor",
+  "proposal_drafting_status": "segmented_editor_workflow",
+  "current_phase": "phase_1_workspace_and_extraction_review",
   "extracted_document_count": 1,
   "candidate_requirement_count": 4,
   "blocking_red_flag_count": 0,
   "warning_red_flag_count": 0,
   "next_steps": [
     "Open outputs/review/copilot-runbook.md in VS Code.",
-    "Use GitHub Copilot in the editor panel to follow the specialist sequence.",
-    "Review working/extracted/*.md before accepting any drafted response content."
+    "Complete Phase 1 only, then stop and review the extracted evidence.",
+    "Wait for user confirmation before moving into the next major drafting phase."
   ]
 }

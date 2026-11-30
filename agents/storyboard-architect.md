@@ -28,6 +28,7 @@ Method
 - make sure the storyline answers why this solution, why this shape, and why it fits the client priorities
 - make sure the storyline makes visible how the vendor will tackle the client requirements and concerns
 - identify must-have slides and optional supporting slides
+- make the number of slides proportionate to the RFP size and technical complexity
 - keep the narrative proposal-grade, not note-dump grade
 - leave bullet wording and visual choice to downstream specialists
 - when the client material is vague, place discovery and clarification before architecture commitment in the story arc

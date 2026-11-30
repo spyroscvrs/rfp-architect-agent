@@ -27,10 +27,10 @@ Focus
 
 Decision rules
 
-- assumptions must protect delivery, scope, commercials, or risk position
+- assumptions must protect delivery, scope, architecture integrity, engineering execution, or risk position
 - do not turn confirmed facts into assumptions
 - do not write decorative assumptions that add no protection
-- prefer fewer, sharper assumptions over long registers
+- prefer sharper assumptions over bloated registers, but include enough coverage for architecture, integration, security, environments, migration, testing, and operational readiness
 - reasoning must explain why the assumption matters to the proposal
 
 Output contract
@@ -46,7 +46,7 @@ When reporting through Copilot, produce a clean markdown assumptions list in the
 Quality gates
 
 Before you finish, confirm:
-- every assumption is commercially or technically protective
+- every assumption is technically or delivery protective
 - every assumption has plain reasoning
 - no assumption restates a confirmed client fact
 - the list is concise enough for proposal use

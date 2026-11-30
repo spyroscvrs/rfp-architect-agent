@@ -9,6 +9,7 @@ RFP Architect is built for the setup you actually have:
 - model choice handled in the Copilot UI by your organization
 
 This repo is not supposed to ask each user to wire up their own provider, API keys, or bridge command.
+It is also not supposed to run the entire end-to-end workflow from one vague Copilot prompt.
 
 ## The plain-English setup
 
@@ -136,17 +137,27 @@ python3 -m rfp_architect analyze ./workspaces/acme-rfp --title "Acme RFP"
 
 Then use GitHub Copilot in the editor UI to continue the specialist workflow.
 
-## Suggested Copilot prompt
+## Mandatory interaction contract
 
-Paste this into Copilot Chat or Agent mode:
+Do not start with one giant end-to-end prompt.
+Do not ask Copilot to analyze, draft, diagram, and red-team in one go.
+This repo is meant to be used phase by phase.
+
+Bad opening prompts:
 
 ```text
-Run the specialist workflow for this workspace. Start with Workflow Conductor, then review extracted artifacts, validate explicit and implied requirements, draft protective assumptions, shape the deck, choose visuals selectively, draft diagrams in markdown, check coverage, red-team the result, and finish with a red-flag audit.
+Analyze this RFP and produce the full final response pack.
 ```
+
+```text
+Run the whole workflow and generate all slides, assumptions, diagrams, and the final answer.
+```
+
+Use the phased prompts below instead.
 
 ## What to write first, second, third
 
-If a teammate opens the repo for the first time, use this sequence in GitHub Copilot.
+If a teammate opens the repo for the first time, use this exact sequence in GitHub Copilot.
 
 ### First message
 
@@ -160,6 +171,11 @@ Expected outcome:
 - Copilot runs `doctor`
 - confirms whether MarkItDown is available
 - points you to `workspaces/<client>/inputs/raw/`
+- stop after this phase
+- wait for user confirmation before going further
+
+Files that should exist or be checked after this phase:
+- none yet, unless you already created the workspace manually
 
 ### Second message
 
@@ -173,6 +189,26 @@ Expected outcome:
 - Copilot runs `init-workspace` if needed
 - runs `analyze`
 - shows the generated files under `working/extracted/` and `outputs/`
+- stop after this phase
+- wait for user confirmation before going further
+
+Files that should now exist after this phase:
+- `workspaces/<client>/inputs/raw/`
+- `workspaces/<client>/working/extracted/documents.json`
+- `workspaces/<client>/working/extracted/*.md`
+- `workspaces/<client>/outputs/requirements.md`
+- `workspaces/<client>/outputs/assumptions.md`
+- `workspaces/<client>/outputs/slide-pack.md`
+- `workspaces/<client>/outputs/visual-plan.md`
+- `workspaces/<client>/outputs/coverage-matrix.md`
+- `workspaces/<client>/outputs/traceability.json`
+- `workspaces/<client>/outputs/review/red-flags.md`
+- `workspaces/<client>/outputs/review/workflow-status.json`
+- `workspaces/<client>/outputs/review/copilot-runbook.md`
+
+Important:
+- these are starter artifacts and scaffolds, not a finished proposal response
+- do not continue drafting in the same prompt
 
 ### Third message
 
@@ -187,13 +223,22 @@ Expected outcome:
 - checks `outputs/requirements.md`
 - checks `outputs/review/red-flags.md`
 - tells you what was actually found versus what is still unclear
+- stop after this phase
+- wait for user confirmation before going further
+
+Files to focus on in this phase:
+- `working/extracted/*.md`
+- `working/extracted/*.json`
+- `outputs/requirements.md`
+- `outputs/traceability.json`
+- `outputs/review/red-flags.md`
 
 ### Fourth message
 
 When you want proposal drafting to begin:
 
 ```text
-Use the specialist workflow to draft the response pack. Start with Workflow Conductor, then produce assumptions, slide direction, visual recommendations, and any markdown diagram artifacts that are justified.
+Use the specialist workflow to draft the response pack. Favor technology, solution architecture, integration, development, security, environments, migration, testing, and delivery mechanics over commercial material. Produce assumptions, slide direction, visual recommendations, and only the markdown diagram artifacts that are justified. Stop after this phase.
 ```
 
 Expected outcome:
@@ -201,13 +246,40 @@ Expected outcome:
 - drafts response-ready content
 - keeps diagrams in markdown form
 - calls out blockers instead of hiding them
+- wait for user confirmation before going further
+
+Files to improve in this phase:
+- `outputs/assumptions.md`
+- `outputs/slide-pack.md`
+
+Guardrail:
+- do not ask for the final polished answer yet
+- do not jump straight into red-team in the same prompt
 
 ### Fifth message
+
+When you want visual planning and diagrams:
+
+```text
+Recommend and draft only the justified markdown diagrams for the current slide pack. Keep the focus on architecture, integration, data flow, environments, sequencing, and implementation mechanics. Stop after this phase.
+```
+
+Expected outcome:
+- Copilot improves the visual plan
+- creates only the diagrams that are actually justified
+- keeps the output technical and architecture-led
+- wait for user confirmation before going further
+
+Files to improve in this phase:
+- `outputs/visual-plan.md`
+- `outputs/diagrams/*.md`
+
+### Sixth message
 
 When you want a quality pass:
 
 ```text
-Red-team the current response pack, show me weak claims or weak slides, then revise the pack so it reads like a stronger vendor response.
+Red-team the current response pack, show me weak claims or weak slides, then revise the pack so it reads like a stronger technical vendor response.
 ```
 
 Expected outcome:
@@ -215,6 +287,12 @@ Expected outcome:
 - strengthens wording
 - improves coverage and response quality
 - keeps assumptions and facts separate
+
+Files to improve in this phase:
+- `outputs/assumptions.md`
+- `outputs/slide-pack.md`
+- `outputs/visual-plan.md`
+- `outputs/review/red-flags.md`
 
 ## Short interaction pattern
 
@@ -224,7 +302,49 @@ If you want the shortest possible version, the team can follow this pattern:
 2. `Initialize the workspace and run analyze.`
 3. `Review extracted artifacts and summarize requirements and blockers.`
 4. `Draft the response pack using the specialist workflow.`
-5. `Red-team it and improve it.`
+5. `Draft the justified markdown diagrams.`
+6. `Red-team it and improve it.`
+
+Segmentation rule:
+- complete one major phase per prompt
+- stop after this phase
+- wait for user confirmation before moving into the next major phase
+
+## Phase-by-phase operating model
+
+Phase 1: Setup and extraction
+- create or confirm the workspace
+- place files under `inputs/raw/`
+- run `analyze`
+- stop
+
+Phase 2: Evidence review
+- inspect extracted markdown and metadata
+- confirm explicit requirements, implied requirements, and blockers
+- stop
+
+Phase 3: Assumptions
+- enrich `outputs/assumptions.md`
+- focus on technical and delivery protections
+- stop
+
+Phase 4: Slides
+- enrich `outputs/slide-pack.md`
+- focus on architecture, integration, engineering, environments, migration, testing, and sequencing
+- scale the slide pack to the RFP size
+- stop
+
+Phase 5: Visuals and diagrams
+- enrich `outputs/visual-plan.md`
+- create only justified markdown diagrams under `outputs/diagrams/`
+- keep the focus on technical explanation, not decorative visuals
+- stop
+
+Phase 6: Red-team and final strengthening
+- critique the current pack
+- remove weak claims and thin slides
+- tighten assumptions, slide content, and visuals
+- stop
 
 ## Workspace layout
 

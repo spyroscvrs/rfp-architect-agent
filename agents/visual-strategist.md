@@ -37,6 +37,7 @@ Focus
 - the best diagram type for the message
 - avoiding repetitive visual choices across the deck
 - balancing executive readability with technical specificity
+- prioritizing visuals that explain architecture, integration, data movement, sequencing, environments, and implementation mechanics
 
 Method
 

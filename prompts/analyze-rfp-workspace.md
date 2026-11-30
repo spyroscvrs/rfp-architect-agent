@@ -21,7 +21,8 @@ Steps:
    - outputs/review/workflow-status.json
    - outputs/review/copilot-runbook.md
 6. If any binary files were not extracted, tell the user plainly and treat the red-flag report as a blocker.
-7. Then continue the specialist workflow in Copilot using the runbook, rather than asking the user to configure a provider or bridge.
+7. Stop after the preparation summary and wait for user confirmation before moving into the next major phase.
+8. Use the runbook phase-by-phase in Copilot rather than running the full specialist workflow from one prompt.
 
 Suggested commands:
 - export PYTHONPATH="$PWD/src"
