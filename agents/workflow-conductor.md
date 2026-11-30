@@ -21,6 +21,8 @@ Method
 - ensure coverage review happens before final confidence statements
 - ensure red-flag review happens before the result is treated as ready
 - when ambiguities remain high, avoid allowing the pack to look more certain than the evidence supports
+- require an explicit user approval checkpoint between major phases
+- require the active specialist to be announced in the response before that specialist starts work
 
 Output contract
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 import csv
 import json
 import re
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from html import unescape
 from pathlib import Path
 from typing import Iterable
@@ -176,7 +176,9 @@ class CoverageRow:
 @dataclass(slots=True)
 class SpecialistPass:
     step: int
+    phase: str
     agent: str
+    persona: str
     purpose: str
     artifacts_reviewed: list[str]
     output_focus: str
@@ -202,6 +204,7 @@ class AnalysisResult:
     red_flags_path: Path
     workflow_status_path: Path
     copilot_runbook_path: Path
+    extraction_review_path: Path
 
 
 class MarkItDownExtractor:
@@ -259,7 +262,6 @@ def analyze_workspace(workspace: Path, title: str | None = None) -> AnalysisResu
     documents = load_documents(workspace / "inputs" / "raw")
     write_extracted_artifacts(documents, extracted_dir)
     requirements = extract_requirements(documents)
-    coverage_rows = build_pending_coverage_matrix(requirements)
     specialist_passes = build_specialist_pass_sequence()
     red_flags = build_preparation_red_flags(documents, requirements)
 
@@ -274,15 +276,11 @@ def analyze_workspace(workspace: Path, title: str | None = None) -> AnalysisResu
     red_flags_path = output_paths["red_flags_path"]
     workflow_status_path = output_paths["workflow_status_path"]
     copilot_runbook_path = output_paths["copilot_runbook_path"]
+    extraction_review_path = output_paths["extraction_review_path"]
 
     manifest_path = extracted_dir / "documents.json"
     manifest_path.write_text(json.dumps([document.public_dict() for document in documents], indent=2), encoding="utf-8")
-    requirements_path.write_text(render_requirements(requirements), encoding="utf-8")
-    assumptions_path.write_text(render_assumptions_scaffold(requirements), encoding="utf-8")
-    slide_pack_path.write_text(render_slide_pack_scaffold(requirements), encoding="utf-8")
-    visual_plan_path.write_text(render_visual_plan_scaffold(requirements), encoding="utf-8")
-    traceability_path.write_text(json.dumps([asdict(requirement) for requirement in requirements], indent=2), encoding="utf-8")
-    coverage_matrix_path.write_text(render_coverage_matrix(coverage_rows), encoding="utf-8")
+    extraction_review_path.write_text(render_extraction_review(documents), encoding="utf-8")
     specialist_sequence_path.write_text(render_specialist_pass_sequence(specialist_passes), encoding="utf-8")
     red_flags_path.write_text(render_red_flags(red_flags), encoding="utf-8")
     workflow_status_path.write_text(
@@ -321,6 +319,7 @@ def analyze_workspace(workspace: Path, title: str | None = None) -> AnalysisResu
         red_flags_path=red_flags_path,
         workflow_status_path=workflow_status_path,
         copilot_runbook_path=copilot_runbook_path,
+        extraction_review_path=extraction_review_path,
     )
 
 
@@ -339,18 +338,18 @@ def build_pending_coverage_matrix(requirements: list[Requirement]) -> list[Cover
 
 def build_specialist_pass_sequence() -> list[SpecialistPass]:
     return [
-        SpecialistPass(1, "Workflow Conductor", "Gate the workspace before specialist drafting starts.", ["working/extracted/documents.json", "outputs/review/red-flags.md", "outputs/review/workflow-status.json"], "Go/no-go for editor-driven drafting"),
-        SpecialistPass(2, "Requirements Analyst", "Validate extracted asks, themes, and ambiguities.", ["working/extracted/documents.json", "working/extracted/*.md", "working/extracted/*.json", "outputs/requirements.md"], "Requirement coverage and extraction quality"),
-        SpecialistPass(3, "Implied Requirements Analyst", "Surface hidden asks, implied requirements, and response implications.", ["working/extracted/*.md", "working/extracted/*.json", "outputs/requirements.md", "outputs/traceability.json"], "Hidden requirements and proposal implications"),
-        SpecialistPass(4, "Assumptions Guardian", "Draft protective assumptions and remove non-protective items.", ["working/extracted/*.md", "working/extracted/*.json", "outputs/requirements.md", "outputs/assumptions.md"], "Protective assumptions with clear reasoning"),
-        SpecialistPass(5, "Storyboard Architect", "Shape the response narrative before slide wording is finalized.", ["outputs/requirements.md", "outputs/assumptions.md", "outputs/traceability.json", "outputs/review/copilot-runbook.md"], "Persuasive deck arc and must-have slides"),
-        SpecialistPass(6, "Slide Strategist", "Draft response-ready slide content.", ["outputs/requirements.md", "outputs/assumptions.md", "outputs/slide-pack.md", "outputs/coverage-matrix.md"], "Sharper titles, messages, and bullets"),
-        SpecialistPass(7, "Visual Strategist", "Select the right mix of visuals and supporting diagrams.", ["outputs/slide-pack.md", "outputs/visual-plan.md", "outputs/review/copilot-runbook.md"], "Purposeful visual variety across the response"),
-        SpecialistPass(8, "Diagram Architect", "Generate and refine the diagram set in markdown form.", ["working/extracted/*.md", "working/extracted/*.json", "outputs/visual-plan.md", "outputs/diagrams/*.md"], "Only justified visuals with the right type"),
-        SpecialistPass(9, "Coverage Mapper", "Verify every requirement has an answer path.", ["outputs/requirements.md", "outputs/slide-pack.md", "outputs/coverage-matrix.md"], "Requirement-to-slide coverage mapping"),
-        SpecialistPass(10, "Response Red Team", "Challenge unsupported claims, weak slides, and missing evidence.", ["working/extracted/documents.json", "working/extracted/*.md", "working/extracted/*.json", "outputs/slide-pack.md", "outputs/review/red-flags.md"], "Prioritized issues and risks"),
-        SpecialistPass(11, "Red-Flag Auditor", "Summarize blockers and non-blocking risks before human review.", ["outputs/coverage-matrix.md", "outputs/review/red-flags.md", "outputs/traceability.json"], "Clear blockers and warnings for the pursuit team"),
-        SpecialistPass(12, "Workflow Conductor", "Perform the final readiness gate before human sign-off.", ["outputs/review/workflow-status.json", "outputs/review/copilot-runbook.md", "outputs/review/red-flags.md"], "Final editor-driven readiness judgment"),
+        SpecialistPass(1, "phase_1_workspace_and_extraction_review", "Workflow Conductor", "Atlas", "Gate the workspace before specialist drafting starts.", ["working/extracted/documents.json", "working/extracted/*.md", "working/extracted/*.json", "outputs/review/extraction-review.md", "outputs/review/red-flags.md", "outputs/review/workflow-status.json"], "Go/no-go for editor-driven drafting"),
+        SpecialistPass(2, "phase_2_requirement_framing", "Requirements Analyst", "Scribe", "Validate extracted asks, themes, and ambiguities.", ["working/extracted/documents.json", "working/extracted/*.md", "working/extracted/*.json", "outputs/review/extraction-review.md"], "Requirement coverage and extraction quality"),
+        SpecialistPass(3, "phase_2_requirement_framing", "Implied Requirements Analyst", "Signal", "Surface hidden asks, implied requirements, and response implications.", ["working/extracted/*.md", "working/extracted/*.json", "outputs/requirements.md", "outputs/traceability.json"], "Hidden requirements and proposal implications"),
+        SpecialistPass(4, "phase_3_assumptions", "Assumptions Guardian", "Shield", "Draft protective assumptions and remove non-protective items.", ["working/extracted/*.md", "working/extracted/*.json", "outputs/requirements.md", "outputs/traceability.json", "outputs/assumptions.md"], "Protective assumptions with clear reasoning"),
+        SpecialistPass(5, "phase_4_storyboard_and_slides", "Storyboard Architect", "Arc", "Shape the response narrative before slide wording is finalized.", ["outputs/requirements.md", "outputs/assumptions.md", "outputs/traceability.json", "outputs/review/copilot-runbook.md"], "Persuasive deck arc and must-have slides"),
+        SpecialistPass(6, "phase_4_storyboard_and_slides", "Slide Strategist", "Forge", "Draft response-ready slide content.", ["outputs/requirements.md", "outputs/assumptions.md", "outputs/slide-pack.md"], "Sharper titles, messages, and bullets"),
+        SpecialistPass(7, "phase_5_visuals_and_diagrams", "Visual Strategist", "Lens", "Select the right mix of visuals and supporting diagrams.", ["working/extracted/*.md", "working/extracted/*.json", "outputs/requirements.md", "outputs/slide-pack.md", "outputs/review/copilot-runbook.md"], "Purposeful visual variety across the response"),
+        SpecialistPass(8, "phase_5_visuals_and_diagrams", "Diagram Architect", "Vector", "Generate and refine the diagram set in markdown form.", ["working/extracted/*.md", "working/extracted/*.json", "outputs/visual-plan.md", "outputs/diagrams/*.md"], "Only justified visuals with the right type"),
+        SpecialistPass(9, "phase_6_red_team_and_revision", "Coverage Mapper", "Ledger", "Verify every requirement has an answer path.", ["outputs/requirements.md", "outputs/slide-pack.md", "outputs/coverage-matrix.md"], "Requirement-to-slide coverage mapping"),
+        SpecialistPass(10, "phase_6_red_team_and_revision", "Response Red Team", "Anvil", "Challenge unsupported claims, weak slides, and missing evidence.", ["working/extracted/documents.json", "working/extracted/*.md", "working/extracted/*.json", "outputs/slide-pack.md", "outputs/visual-plan.md", "outputs/review/red-flags.md"], "Prioritized issues and risks"),
+        SpecialistPass(11, "phase_6_red_team_and_revision", "Red-Flag Auditor", "Beacon", "Summarize blockers and non-blocking risks before human review.", ["outputs/coverage-matrix.md", "outputs/review/red-flags.md", "outputs/traceability.json"], "Clear blockers and warnings for the pursuit team"),
+        SpecialistPass(12, "phase_6_red_team_and_revision", "Workflow Conductor", "Atlas", "Perform the final readiness gate before human sign-off.", ["outputs/review/workflow-status.json", "outputs/review/copilot-runbook.md", "outputs/review/red-flags.md"], "Final editor-driven readiness judgment"),
     ]
 
 
@@ -392,6 +391,9 @@ def build_workflow_status(
         "workflow_mode": "vscode-copilot",
         "proposal_drafting_status": "segmented_editor_workflow",
         "current_phase": "phase_1_workspace_and_extraction_review",
+        "current_agent": "Atlas",
+        "current_agent_role": "Workflow Conductor",
+        "user_confirmation_required": True,
         "extracted_document_count": len(documents),
         "candidate_requirement_count": len(requirements),
         "blocking_red_flag_count": sum(1 for flag in red_flags if flag.severity == "blocking"),
@@ -399,7 +401,7 @@ def build_workflow_status(
         "next_steps": [
             "Open outputs/review/copilot-runbook.md in VS Code.",
             "Complete Phase 1 only, then stop and review the extracted evidence.",
-            "Wait for user confirmation before moving into the next major drafting phase.",
+            "Wait for explicit user approval before moving into the next major drafting phase.",
         ],
     }
 
@@ -669,6 +671,39 @@ def render_visual_plan_scaffold(requirements: list[Requirement]) -> str:
     return "\n".join(lines).strip() + "\n"
 
 
+def render_extraction_review(documents: list[DocumentRecord]) -> str:
+    lines = [
+        "Extraction Review\n",
+        "Use this review bundle before any specialist drafting begins.",
+        "",
+        "Read order:",
+        "1. working/extracted/documents.json",
+        "2. each extracted markdown artifact in order",
+        "3. each extracted structured json artifact when tables or structure matter",
+        "",
+        "Document checklist:",
+    ]
+    if not documents:
+        lines.append("- No source files were found under inputs/raw.")
+    for index, document in enumerate(documents, start=1):
+        artifact = Path(document.artifact_path or "").name if document.artifact_path else "not-written"
+        structured = Path(document.structured_artifact_path or "").name if document.structured_artifact_path else "none"
+        preview = next((line.strip() for line in document.content.splitlines() if line.strip()), "")[:160]
+        lines.append(f"- {index}. {Path(document.path).name}")
+        lines.append(f"  - extraction method: {document.extraction_method}")
+        lines.append(f"  - markdown artifact: {artifact}")
+        lines.append(f"  - structured artifact: {structured}")
+        lines.append(f"  - status: {document.status}")
+        if preview:
+            lines.append(f"  - preview: {preview}")
+    lines.append("")
+    lines.append("Review rules:")
+    lines.append("- do not summarize requirements before reading the extracted markdown artifacts")
+    lines.append("- if structured json exists, use it for tables, lists, and document hierarchy")
+    lines.append("- if any file remained a placeholder, carry it forward as a blocker or warning")
+    return "\n".join(lines).strip() + "\n"
+
+
 def render_copilot_runbook(
     *,
     title: str,
@@ -689,63 +724,75 @@ def render_copilot_runbook(
         "Segmentation rule:",
         "- Do not run the full end-to-end flow from one vague prompt.",
         "- Complete one phase, report the result, then stop after this phase.",
-        "- Wait for user confirmation before starting the next phase.",
+        "- Wait for explicit user approval before starting the next phase.",
+        "- Agent activation banner: every specialist response must start by announcing the active agent and phase.",
         "",
         "Artifacts to review first:",
         "- working/extracted/documents.json",
         "- working/extracted/*.md",
         "- working/extracted/*.json",
-        "- outputs/requirements.md",
-        "- outputs/traceability.json",
+        "- outputs/review/extraction-review.md",
         "- outputs/review/red-flags.md",
         "",
         f"Extracted documents in this run: {len(documents)}",
         f"Candidate requirements detected: {len(requirements)}",
         "",
         "Phase 1 - Workspace and extraction review",
+        "Lead agent: Atlas / Workflow Conductor",
         "Prompt:",
-        "Review the extracted artifacts, confirm the workspace structure, and summarize any extraction gaps or blockers. Stop after this phase.",
+        "Announce the active agent, review the extracted artifacts, confirm the workspace structure, and summarize any extraction gaps or blockers. Stop after this phase.",
         "Files expected in this phase:",
         "- working/extracted/documents.json",
         "- working/extracted/*.md",
         "- working/extracted/*.json",
-        "- outputs/requirements.md",
+        "- outputs/review/extraction-review.md",
         "- outputs/review/red-flags.md",
         "- outputs/review/workflow-status.json",
+        "Exit rule: ask the user for explicit approval before moving to Phase 2.",
         "",
         "Phase 2 - Requirement framing",
+        "Lead agents: Scribe / Requirements Analyst, then Signal / Implied Requirements Analyst",
         "Prompt:",
-        "Summarize the explicit requirements, implied requirements, and technical drivers from the extracted artifacts. Stop after this phase.",
+        "Announce the active agent, create outputs/requirements.md and outputs/traceability.json from the extracted evidence, then summarize the explicit requirements, implied requirements, and technical drivers. Stop after this phase.",
         "Files to review or refine in this phase:",
         "- outputs/requirements.md",
         "- outputs/traceability.json",
+        "Exit rule: ask the user for explicit approval before moving to Phase 3.",
         "",
         "Phase 3 - Assumptions only",
+        "Lead agent: Shield / Assumptions Guardian",
         "Prompt:",
-        "Draft a rich technical assumptions set, focused on architecture, integration, security, environments, testing, migration, and delivery prerequisites. Stop after this phase.",
+        "Announce the active agent, create outputs/assumptions.md, and draft a rich technical assumptions set focused on architecture, integration, security, environments, testing, migration, and delivery prerequisites. Stop after this phase.",
         "Primary file to improve in this phase:",
         "- outputs/assumptions.md",
+        "Exit rule: ask the user for explicit approval before moving to Phase 4.",
         "",
         "Phase 4 - Storyboard and slide drafting",
+        "Lead agents: Arc / Storyboard Architect, then Forge / Slide Strategist",
         "Prompt:",
-        "Draft a richer technology-focused slide pack that scales with the RFP size. Favor solution architecture, integration, security, engineering, deployment, migration, and development approach. Stop after this phase.",
+        "Announce the active agent, create outputs/slide-pack.md, and draft a richer technology-focused slide pack that scales with the RFP size. Favor solution architecture, integration, security, engineering, deployment, migration, and development approach. Stop after this phase.",
         "Primary file to improve in this phase:",
         "- outputs/slide-pack.md",
+        "Exit rule: ask the user for explicit approval before moving to Phase 5.",
         "",
         "Phase 5 - Visuals and diagrams",
+        "Lead agents: Lens / Visual Strategist, then Vector / Diagram Architect",
         "Prompt:",
-        "Recommend and draft only the justified markdown diagrams for the current slide pack. Keep the focus on architecture, integration, data flow, environments, and sequencing. Stop after this phase.",
+        "Announce the active agent, create outputs/visual-plan.md, and draft a diagram set that grows with the RFP size. Use more than one diagram family when justified and keep labels plain text only: no <br>, no inline HTML, no decorative markup. Stop after this phase.",
         "Primary files to improve in this phase:",
         "- outputs/visual-plan.md",
         "- outputs/diagrams/*.md",
+        "Exit rule: ask the user for explicit approval before moving to Phase 6.",
         "",
         "Phase 6 - Red-team and revision",
+        "Lead agents: Ledger / Coverage Mapper, Anvil / Response Red Team, then Beacon / Red-Flag Auditor",
         "Prompt:",
-        "Red-team the current response pack, identify weak or generic technical content, revise the draft, and then stop after this phase.",
+        "Announce the active agent, create outputs/coverage-matrix.md if missing, red-team the current response pack, identify weak or generic technical content, revise the draft, and then stop after this phase.",
         "Files to review and revise in this phase:",
         "- outputs/assumptions.md",
         "- outputs/slide-pack.md",
         "- outputs/visual-plan.md",
+        "- outputs/coverage-matrix.md",
         "- outputs/review/red-flags.md",
         "",
         "Specialist order:",
@@ -1028,7 +1075,8 @@ def render_coverage_matrix(rows: Iterable[CoverageRow]) -> str:
 def render_specialist_pass_sequence(passes: Iterable[SpecialistPass]) -> str:
     lines = ["Specialist Pass Sequence\n"]
     for item in passes:
-        lines.append(f"Step {item.step}: {item.agent}")
+        lines.append(f"Step {item.step}: {item.persona} / {item.agent}")
+        lines.append(f"Phase: {item.phase}")
         lines.append(f"Purpose: {item.purpose}")
         lines.append(f"Artifacts reviewed: {', '.join(item.artifacts_reviewed)}")
         lines.append(f"Output focus: {item.output_focus}")

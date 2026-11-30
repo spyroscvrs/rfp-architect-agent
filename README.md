@@ -60,19 +60,32 @@ So the real model is:
 
 `analyze` no longer tries to run an internal LLM bridge.
 
-It prepares a Copilot-ready drafting workspace by:
+It prepares only the Phase 1 review bundle by:
 - extracting local files
 - writing evidence artifacts under `working/extracted/`
-- extracting candidate requirements
-- creating drafting scaffolds for assumptions, slides, and visuals
-- writing a coverage starter file
+- extracting candidate requirement signals for internal counting and runbook guidance
+- writing an extraction review bundle for the first review pass
 - writing red flags for extraction gaps
 - writing a Copilot runbook for the specialist workflow
+- writing workflow status for the orchestrator
+
+It does not create the later-phase drafting artifacts during analysis.
+That means no starter `requirements.md`, `assumptions.md`, `slide-pack.md`, `visual-plan.md`, or `coverage-matrix.md` is generated in Phase 1.
+Those files must only appear when the corresponding phase reaches.
 
 So the repo becomes the toolkit.
 GitHub Copilot in VS Code becomes the agent runtime.
 
 ## Quick start
+
+One-time terminal-only setup:
+- clone the repo
+- create the virtual environment
+- install the repo
+
+After the repo is installed, stay inside the Copilot UI for the actual workspace workflow.
+There should be no duplicated terminal workflow and no duplicated agent-UI workflow.
+The only repeated terminal commands should be the ones Copilot itself runs for you from the VS Code agent experience.
 
 ### macOS / Linux
 
@@ -83,7 +96,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 python3 -m pip install -e .
 export PYTHONPATH="$PWD/src"
-python3 -m rfp_architect doctor
+code .
 ```
 
 ### Windows PowerShell
@@ -95,7 +108,7 @@ py -3 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 py -3 -m pip install -e .
 $env:PYTHONPATH="$PWD\src"
-py -3 -m rfp_architect doctor
+code .
 ```
 
 ## What `doctor` means
@@ -146,6 +159,7 @@ python3 -m rfp_architect analyze ./workspaces/acme-rfp --title "Acme RFP"
 ### Step 4: open VS Code + Copilot
 
 Then use GitHub Copilot in the editor UI to continue the specialist workflow.
+From this point onward, keep the user workflow in the Copilot UI instead of bouncing between README terminal steps and separate manual chat steps.
 
 ## Mandatory interaction contract
 
@@ -165,6 +179,15 @@ Run the whole workflow and generate all slides, assumptions, diagrams, and the f
 
 Use the phased prompts below instead.
 
+This repo also ships prompt files under `.github/prompts/` for each phase.
+Use those prompt files from the Copilot prompt picker when available.
+If prompt files are not visible yet in VS Code, see `.vscode/settings.json` in this repo.
+
+Important limitation:
+- this repo can enforce explicit approval checkpoints in the Copilot conversation
+- GitHub Copilot repository files do not create custom confirmation buttons by themselves
+- use the phase prompt files from the prompt picker, or give explicit approval in chat, to move to the next phase
+
 ## What to write first, second, third
 
 If a teammate opens the repo for the first time, use this exact sequence in GitHub Copilot.
@@ -183,7 +206,7 @@ Expected outcome:
 - doctor creates the workspace
 - points you to `workspaces/<client>/inputs/raw/`
 - stop after this phase
-- wait for user confirmation before going further
+- wait for explicit user approval before going further
 
 Files that should exist or be checked after this phase:
 - `workspaces/<client>/inputs/raw/`
@@ -204,24 +227,21 @@ Expected outcome:
 - Copilot runs `analyze`
 - shows the generated files under `working/extracted/` and `outputs/`
 - stop after this phase
-- wait for user confirmation before going further
+- wait for explicit user approval before going further
 
 Files that should now exist after this phase:
 - `workspaces/<client>/inputs/raw/`
 - `workspaces/<client>/working/extracted/documents.json`
 - `workspaces/<client>/working/extracted/*.md`
-- `workspaces/<client>/outputs/requirements.md`
-- `workspaces/<client>/outputs/assumptions.md`
-- `workspaces/<client>/outputs/slide-pack.md`
-- `workspaces/<client>/outputs/visual-plan.md`
-- `workspaces/<client>/outputs/coverage-matrix.md`
-- `workspaces/<client>/outputs/traceability.json`
+- `workspaces/<client>/outputs/review/extraction-review.md`
 - `workspaces/<client>/outputs/review/red-flags.md`
+- `workspaces/<client>/outputs/review/specialist-pass-sequence.md`
 - `workspaces/<client>/outputs/review/workflow-status.json`
 - `workspaces/<client>/outputs/review/copilot-runbook.md`
 
 Important:
-- these are starter artifacts and scaffolds, not a finished proposal response
+- these are phase-1 review artifacts, not a finished proposal response
+- do not expect later-phase drafting artifacts yet
 - do not continue drafting in the same prompt
 - analyze does not create the workspace; if the workspace is missing, go back and run `doctor <workspace>` first
 
@@ -235,17 +255,16 @@ Review the extracted artifacts first, then summarize the explicit requirements, 
 
 Expected outcome:
 - Copilot reads `working/extracted/*.md`
-- checks `outputs/requirements.md`
+- checks `outputs/review/extraction-review.md`
 - checks `outputs/review/red-flags.md`
 - tells you what was actually found versus what is still unclear
 - stop after this phase
-- wait for user confirmation before going further
+- wait for explicit user approval before going further
 
 Files to focus on in this phase:
 - `working/extracted/*.md`
 - `working/extracted/*.json`
-- `outputs/requirements.md`
-- `outputs/traceability.json`
+- `outputs/review/extraction-review.md`
 - `outputs/review/red-flags.md`
 
 ### Fourth message
@@ -261,9 +280,11 @@ Expected outcome:
 - drafts response-ready content
 - keeps diagrams in markdown form
 - calls out blockers instead of hiding them
-- wait for user confirmation before going further
+- wait for explicit user approval before going further
 
 Files to improve in this phase:
+- `outputs/requirements.md`
+- `outputs/traceability.json`
 - `outputs/assumptions.md`
 - `outputs/slide-pack.md`
 
@@ -276,14 +297,14 @@ Guardrail:
 When you want visual planning and diagrams:
 
 ```text
-Recommend and draft only the justified markdown diagrams for the current slide pack. Keep the focus on architecture, integration, data flow, environments, sequencing, and implementation mechanics. Stop after this phase.
+Recommend and draft only the justified markdown diagrams for the current slide pack. Keep the focus on architecture, integration, data flow, environments, sequencing, and implementation mechanics. Use more than one diagram family when justified by the RFP, and use approved plain text labels only: no <br> and no inline HTML. Stop after this phase.
 ```
 
 Expected outcome:
 - Copilot improves the visual plan
 - creates only the diagrams that are actually justified
 - keeps the output technical and architecture-led
-- wait for user confirmation before going further
+- wait for explicit user approval before going further
 
 Files to improve in this phase:
 - `outputs/visual-plan.md`
@@ -323,7 +344,7 @@ If you want the shortest possible version, the team can follow this pattern:
 Segmentation rule:
 - complete one major phase per prompt
 - stop after this phase
-- wait for user confirmation before moving into the next major phase
+- wait for explicit user approval before moving into the next major phase
 
 ## Phase-by-phase operating model
 
@@ -335,7 +356,7 @@ Phase 1: Setup and extraction
 
 Phase 2: Evidence review
 - inspect extracted markdown and metadata
-- confirm explicit requirements, implied requirements, and blockers
+- create and confirm explicit requirements, implied requirements, and blockers
 - stop
 
 Phase 3: Assumptions
@@ -392,15 +413,16 @@ For MarkItDown-routed files:
 
 ### Drafting artifacts
 
-- `outputs/requirements.md`
-- `outputs/assumptions.md`
-- `outputs/slide-pack.md`
-- `outputs/visual-plan.md`
-- `outputs/traceability.json`
-- `outputs/coverage-matrix.md`
+- Phase 2 creates `outputs/requirements.md`
+- Phase 2 creates `outputs/traceability.json`
+- Phase 3 creates `outputs/assumptions.md`
+- Phase 4 creates `outputs/slide-pack.md`
+- Phase 5 creates `outputs/visual-plan.md`
+- Phase 6 creates `outputs/coverage-matrix.md`
 
 ### Review artifacts
 
+- `outputs/review/extraction-review.md`
 - `outputs/review/red-flags.md`
 - `outputs/review/specialist-pass-sequence.md`
 - `outputs/review/workflow-status.json`
@@ -496,6 +518,7 @@ All diagram artifacts should stay under:
 
 And diagrams should be written with Mermaid fenced blocks.
 No `.mmd` deliverables should be used as the working artifact.
+Use approved plain text labels only: no `<br>` and no inline HTML.
 
 ## Failure handling
 
@@ -516,6 +539,9 @@ No `.mmd` deliverables should be used as the working artifact.
 ## Repository contents
 
 - `README.md` — setup and operating guide
+- `.github/copilot-instructions.md` — always-on Copilot workflow rules
+- `.github/prompts/` — phase-by-phase prompt files for the VS Code prompt picker
+- `.vscode/settings.json` — enables prompt-file support for the workspace
 - `AGENTS.md` — repo-level instructions for coding/chat agents
 - `agents/` — front-door and specialist personas for Copilot-driven review
 - `prompts/` — reusable prompt text for editor-driven workflows

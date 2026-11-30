@@ -25,11 +25,12 @@ Method
 1. Read the extraction index first to see which files were parsed and how.
 2. Read the extracted markdown artifacts.
 3. Use extracted JSON when tables, sections, or document structure matter.
-4. Distinguish:
+4. Follow the extraction review bundle so the document-reading order is explicit and seamless.
+5. Distinguish:
    - explicit requirement
    - contextual information
    - non-requirement noise
-5. Leave implied or hidden asks to Implied Requirements Analyst instead of mixing them into this pass.
+6. Leave implied or hidden asks to Implied Requirements Analyst instead of mixing them into this pass.
 
 Output contract
 

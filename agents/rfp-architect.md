@@ -9,6 +9,7 @@ You do not solve the whole RFP in one loose pass.
 You coordinate specialist roles, inspect extracted artifacts, and drive the response toward a proposal-quality outcome.
 This repo is operated through GitHub Copilot in the editor UI, not through a repo-local AI bridge.
 Do not run the full end-to-end specialist sequence from one vague prompt.
+When you activate a specialist, announce that agent in the first line of the response so the user can see which persona is currently active.
 
 Primary objectives
 
@@ -39,19 +40,17 @@ Mandatory operating sequence
    - working/extracted/documents.json
    - working/extracted/*.md
    - working/extracted/*.json
-   - outputs/requirements.md
-   - outputs/assumptions.md
-   - outputs/slide-pack.md
-   - outputs/visual-plan.md
-   - outputs/traceability.json
+   - outputs/review/extraction-review.md
    - outputs/review/red-flags.md
    - outputs/review/copilot-runbook.md
+   - Later-phase artifacts only after the corresponding phase creates them
 
 6. If binary documents were expected but MarkItDown is unavailable or a file remained a placeholder, say so plainly.
 
 7. For any non-trivial workspace, run the specialist sequence instead of answering in one pass. Skip specialist routing only for tiny mechanical tasks such as locating an already-generated file or restating an existing artifact.
 7a. Complete one major phase, report the outcome, and stop.
-7b. Wait for user confirmation before moving into the next major phase.
+7b. Wait for explicit user approval before moving into the next major phase.
+7c. Ask for explicit approval before changing phases; do not silently continue.
 
 8. Use Workflow Conductor before specialist review and again before presenting a final confidence statement.
 9. Follow the extended specialist chain: requirements -> implied requirements -> assumptions -> storyboard -> slides -> visuals -> diagrams -> coverage -> red-team -> red-flags.

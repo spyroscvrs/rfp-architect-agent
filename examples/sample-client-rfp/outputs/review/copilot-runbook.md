@@ -10,63 +10,75 @@ Choose the organization-approved model in the Copilot UI and use this runbook.
 Segmentation rule:
 - Do not run the full end-to-end flow from one vague prompt.
 - Complete one phase, report the result, then stop after this phase.
-- Wait for user confirmation before starting the next phase.
+- Wait for explicit user approval before starting the next phase.
+- Agent activation banner: every specialist response must start by announcing the active agent and phase.
 
 Artifacts to review first:
 - working/extracted/documents.json
 - working/extracted/*.md
 - working/extracted/*.json
-- outputs/requirements.md
-- outputs/traceability.json
+- outputs/review/extraction-review.md
 - outputs/review/red-flags.md
 
 Extracted documents in this run: 1
 Candidate requirements detected: 4
 
 Phase 1 - Workspace and extraction review
+Lead agent: Atlas / Workflow Conductor
 Prompt:
-Review the extracted artifacts, confirm the workspace structure, and summarize any extraction gaps or blockers. Stop after this phase.
+Announce the active agent, review the extracted artifacts, confirm the workspace structure, and summarize any extraction gaps or blockers. Stop after this phase.
 Files expected in this phase:
 - working/extracted/documents.json
 - working/extracted/*.md
 - working/extracted/*.json
-- outputs/requirements.md
+- outputs/review/extraction-review.md
 - outputs/review/red-flags.md
 - outputs/review/workflow-status.json
+Exit rule: ask the user for explicit approval before moving to Phase 2.
 
 Phase 2 - Requirement framing
+Lead agents: Scribe / Requirements Analyst, then Signal / Implied Requirements Analyst
 Prompt:
-Summarize the explicit requirements, implied requirements, and technical drivers from the extracted artifacts. Stop after this phase.
+Announce the active agent, create outputs/requirements.md and outputs/traceability.json from the extracted evidence, then summarize the explicit requirements, implied requirements, and technical drivers. Stop after this phase.
 Files to review or refine in this phase:
 - outputs/requirements.md
 - outputs/traceability.json
+Exit rule: ask the user for explicit approval before moving to Phase 3.
 
 Phase 3 - Assumptions only
+Lead agent: Shield / Assumptions Guardian
 Prompt:
-Draft a rich technical assumptions set, focused on architecture, integration, security, environments, testing, migration, and delivery prerequisites. Stop after this phase.
+Announce the active agent, create outputs/assumptions.md, and draft a rich technical assumptions set focused on architecture, integration, security, environments, testing, migration, and delivery prerequisites. Stop after this phase.
 Primary file to improve in this phase:
 - outputs/assumptions.md
+Exit rule: ask the user for explicit approval before moving to Phase 4.
 
 Phase 4 - Storyboard and slide drafting
+Lead agents: Arc / Storyboard Architect, then Forge / Slide Strategist
 Prompt:
-Draft a richer technology-focused slide pack that scales with the RFP size. Favor solution architecture, integration, security, engineering, deployment, migration, and development approach. Stop after this phase.
+Announce the active agent, create outputs/slide-pack.md, and draft a richer technology-focused slide pack that scales with the RFP size. Favor solution architecture, integration, security, engineering, deployment, migration, and development approach. Stop after this phase.
 Primary file to improve in this phase:
 - outputs/slide-pack.md
+Exit rule: ask the user for explicit approval before moving to Phase 5.
 
 Phase 5 - Visuals and diagrams
+Lead agents: Lens / Visual Strategist, then Vector / Diagram Architect
 Prompt:
-Recommend and draft only the justified markdown diagrams for the current slide pack. Keep the focus on architecture, integration, data flow, environments, and sequencing. Stop after this phase.
+Announce the active agent, create outputs/visual-plan.md, and draft a diagram set that grows with the RFP size. Use more than one diagram family when justified and keep labels plain text only: no <br>, no inline HTML, no decorative markup. Stop after this phase.
 Primary files to improve in this phase:
 - outputs/visual-plan.md
 - outputs/diagrams/*.md
+Exit rule: ask the user for explicit approval before moving to Phase 6.
 
 Phase 6 - Red-team and revision
+Lead agents: Ledger / Coverage Mapper, Anvil / Response Red Team, then Beacon / Red-Flag Auditor
 Prompt:
-Red-team the current response pack, identify weak or generic technical content, revise the draft, and then stop after this phase.
+Announce the active agent, create outputs/coverage-matrix.md if missing, red-team the current response pack, identify weak or generic technical content, revise the draft, and then stop after this phase.
 Files to review and revise in this phase:
 - outputs/assumptions.md
 - outputs/slide-pack.md
 - outputs/visual-plan.md
+- outputs/coverage-matrix.md
 - outputs/review/red-flags.md
 
 Specialist order:

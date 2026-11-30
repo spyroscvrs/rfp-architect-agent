@@ -2,17 +2,31 @@ from __future__ import annotations
 
 from pathlib import Path
 
-ANALYSIS_OUTPUTS = [
-    {"config_key": "assumptions", "attr": "assumptions_path", "label": "Assumptions", "relative_path": "outputs/assumptions.md"},
+ALL_OUTPUTS = [
     {"config_key": "requirements", "attr": "requirements_path", "label": "Requirements", "relative_path": "outputs/requirements.md"},
+    {"config_key": "traceability", "attr": "traceability_path", "label": "Traceability", "relative_path": "outputs/traceability.json"},
+    {"config_key": "assumptions", "attr": "assumptions_path", "label": "Assumptions", "relative_path": "outputs/assumptions.md"},
     {"config_key": "slide_pack", "attr": "slide_pack_path", "label": "Slides", "relative_path": "outputs/slide-pack.md"},
     {"config_key": "visual_plan", "attr": "visual_plan_path", "label": "Visual plan", "relative_path": "outputs/visual-plan.md"},
-    {"config_key": "traceability", "attr": "traceability_path", "label": "Traceability", "relative_path": "outputs/traceability.json"},
     {"config_key": "coverage_matrix", "attr": "coverage_matrix_path", "label": "Coverage matrix", "relative_path": "outputs/coverage-matrix.md"},
     {"config_key": "specialist_sequence", "attr": "specialist_sequence_path", "label": "Specialist sequence", "relative_path": "outputs/review/specialist-pass-sequence.md"},
     {"config_key": "red_flags", "attr": "red_flags_path", "label": "Red flags", "relative_path": "outputs/review/red-flags.md"},
     {"config_key": "workflow_status", "attr": "workflow_status_path", "label": "Workflow status", "relative_path": "outputs/review/workflow-status.json"},
     {"config_key": "copilot_runbook", "attr": "copilot_runbook_path", "label": "Copilot runbook", "relative_path": "outputs/review/copilot-runbook.md"},
+    {"config_key": "extraction_review", "attr": "extraction_review_path", "label": "Extraction review", "relative_path": "outputs/review/extraction-review.md"},
+]
+
+ANALYSIS_OUTPUTS = [
+    item
+    for item in ALL_OUTPUTS
+    if item["attr"]
+    in {
+        "specialist_sequence_path",
+        "red_flags_path",
+        "workflow_status_path",
+        "copilot_runbook_path",
+        "extraction_review_path",
+    }
 ]
 
 EXTRACTED_ARTIFACTS = [
@@ -32,7 +46,7 @@ preferred_visuals:
   - roadmap
 outputs:
 """ + "\n".join(
-    f"  {item['config_key']}: {item['relative_path']}" for item in ANALYSIS_OUTPUTS
+    f"  {item['config_key']}: {item['relative_path']}" for item in ALL_OUTPUTS
 ) + "\n"
 
 WORKSPACE_DIRS = [
@@ -48,7 +62,7 @@ WORKSPACE_DIRS = [
 
 def output_paths_for_workspace(workspace: Path) -> dict[str, Path]:
     workspace = Path(workspace)
-    return {item["attr"]: workspace / item["relative_path"] for item in ANALYSIS_OUTPUTS}
+    return {item["attr"]: workspace / item["relative_path"] for item in ALL_OUTPUTS}
 
 
 def workspace_is_initialized(workspace: Path) -> bool:

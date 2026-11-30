@@ -12,6 +12,8 @@ Operating model
 - Keep client facts separate from proposal assumptions.
 - Do not continue into the next major phase unless the user asks or confirms.
 - Favor technology, solution architecture, integration, engineering, testing, environments, migration, and delivery mechanics over commercial material unless the user explicitly asks for commercial content.
+- After the repo is installed, keep the working flow inside the Copilot UI; do not split the same repeated steps between manual terminal instructions and separate chat instructions.
+- When a specialist is activated, announce the active agent name and phase in the response so the user can see which persona is currently driving the work.
 - Keep assumptions simple: each item must contain only:
   - Assumption
   - Reasoning
@@ -48,19 +50,15 @@ Expected workflow
    - working/extracted/documents.json
    - working/extracted/*.md
    - working/extracted/*.json
-   - outputs/requirements.md
-   - outputs/assumptions.md
-   - outputs/slide-pack.md
-   - outputs/visual-plan.md
-   - outputs/coverage-matrix.md
+   - outputs/review/extraction-review.md
    - outputs/review/red-flags.md
    - outputs/review/specialist-pass-sequence.md
    - outputs/review/workflow-status.json
    - outputs/review/copilot-runbook.md
-   - outputs/traceability.json
+   - Later-phase artifacts only after the corresponding phase creates them
 
 6. Use GitHub Copilot in VS Code to run the specialist workflow from those artifacts.
-7. Stop after each major phase and wait for user confirmation before proceeding.
+7. Stop after each major phase and wait for explicit user approval before proceeding.
 
 Behavior rules
 

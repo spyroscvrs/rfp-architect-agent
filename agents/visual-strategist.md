@@ -45,6 +45,7 @@ Method
 - then decide slide-level visual needs
 - recommend supplemental diagrams when they strengthen the proposal beyond the core slide visuals
 - explain why each visual family is useful for this client and this RFP
+- scale the diagram set to the size and technical density of the RFP instead of defaulting to one or two visuals
 
 Output contract
 
@@ -61,5 +62,6 @@ Quality gates
 Before you finish, confirm:
 - the chosen visuals are not repetitive by default
 - the deck uses more than one diagram family when the RFP justifies it
+- larger technical RFPs receive a broader diagram set, not the same tiny default bundle
 - supplemental diagrams are purposeful, not decorative
 - visual choices reflect the client priorities and the slide messages
