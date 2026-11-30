@@ -1,93 +1,197 @@
 # RFP Architect
 
-> Local, evidence-first RFP response toolkit for VS Code + GitHub Copilot teams.
+[![Python](https://img.shields.io/badge/python-3.10%2B-blue)](#getting-started)
+[![VS Code](https://img.shields.io/badge/runtime-VS%20Code%20%2B%20GitHub%20Copilot-007acc)](#vscode-experience)
+[![Workflow](https://img.shields.io/badge/workflow-phase--locked-6f42c1)](#phase-runtime)
+[![Extraction](https://img.shields.io/badge/extraction-MarkItDown%20first-2ea44f)](#document-extraction)
 
-RFP Architect is built for the setup you actually have:
+Local, evidence-first RFP response toolkit for teams that work in VS Code with GitHub Copilot.
+
+RFP Architect is built for the setup most teams actually have:
 - one shared repo
-- local document extraction
+- client files on disk
 - GitHub Copilot already available in VS Code
-- model choice handled in the Copilot UI by your organization
+- model choice handled by the editor and the organization
+- no per-user provider setup inside the repo
 
-This repo is not supposed to ask each user to wire up their own provider, API keys, or bridge command.
-It is also not supposed to run the entire end-to-end workflow from one vague Copilot prompt.
+Instead of pretending one vague prompt can safely produce a full proposal pack, this repo enforces a locked multi-phase workflow:
+- extract evidence first
+- review the evidence
+- approve the current phase
+- unlock the next phase
+- create only the artifacts that belong to that phase
 
-## The plain-English setup
+## Why this repo exists
 
-Each team member does only this:
+Most RFP assistants fail in the same ways:
+- they jump from raw files to polished output too quickly
+- they create garbage placeholder artifacts too early
+- they blur requirements, assumptions, slides, visuals, and QA into one pass
+- they depend too much on the model "doing the right thing"
+- they make users bounce between terminal steps and vague chat-only instructions
 
-1. Clone this repo
-2. Create a Python virtual environment
-3. Install this repo
-4. Open the repo in VS Code
-5. Use GitHub Copilot on the right-hand side
+RFP Architect fixes that with a local toolkit plus a runtime-enforced phase model.
 
-That is it.
+## What it does
 
-They do not need to:
-- clone the MarkItDown repo separately
-- manually configure an LLM provider in this repo
-- set a bridge command
-- run a separate local model backend
+RFP Architect gives the team a repeatable workflow for technical RFP responses:
+- creates and verifies a client workspace
+- extracts local source documents into markdown and metadata artifacts
+- builds a review bundle for evidence-first analysis
+- enforces phase approvals before later artifacts can be created
+- creates later artifacts through runtime commands, not just hopeful prompting
+- keeps diagrams markdown-first with Mermaid fenced blocks
+- pushes technical, architecture-led proposal output instead of generic commercial filler
 
-## How MarkItDown fits in
+## What makes it different
 
-MarkItDown is an internal dependency of this repo.
+### 1. VS Code-native operating model
 
-When a teammate runs:
+This repo is designed for GitHub Copilot in VS Code, not for a repo-local model bridge.
 
-```bash
-python -m pip install -e .
+That means:
+- no provider selection inside the repo
+- no bridge command setup
+- no per-user API wiring
+- Copilot stays the conversational layer
+- the repo stays the extraction, persistence, and phase-control layer
+
+### 2. Runtime-enforced phase locking
+
+The workflow is not just described in markdown. It is enforced by the local runtime.
+
+Later phases are locked until the current phase is approved.
+
+State is persisted in:
+- `outputs/review/workflow-status.json`
+
+This file tracks:
+- current phase
+- phase state
+- approved phases
+- completed phases
+- next phase
+- allowed actions
+- next steps
+
+### 3. Artifact timing is controlled
+
+`analyze` prepares only Phase 1 review artifacts.
+It does not create later drafting outputs.
+
+Later files are created only when their runtime phase is executed.
+That prevents fake progress and keeps the workspace honest.
+
+### 4. Evidence first, then drafting
+
+The system reads and persists extracted evidence before it allows proposal shaping.
+
+The review order is explicit:
+- `working/extracted/documents.json`
+- extracted markdown artifacts
+- extracted structured JSON when needed
+- review bundle under `outputs/review/`
+
+### 5. Diagrams stay technical and portable
+
+Visuals are markdown-first and Mermaid-based.
+The runtime and instructions enforce:
+- architecture-led diagrams
+- multiple diagram families when justified
+- plain text labels only
+- no `<br>`
+- no inline HTML
+
+## High-level architecture
+
+```text
+             +-----------------------------+
+             |  VS Code + GitHub Copilot   |
+             |  prompt files + agent chat  |
+             +--------------+--------------+
+                            |
+                            v
+             +-----------------------------+
+             |   RFP Architect runtime     |
+             | doctor / analyze / approve  |
+             | run-phase / workflow lock   |
+             +--------------+--------------+
+                            |
+          +-----------------+-----------------+
+          |                                   |
+          v                                   v
++----------------------+        +-----------------------------+
+|  working/extracted/  |        |        outputs/             |
+|  markdown + metadata |        | review, slides, diagrams,   |
+|  source of truth     |        | assumptions, coverage       |
++----------------------+        +-----------------------------+
 ```
 
-this repo installs its own dependencies, including `markitdown[all]`.
+## Phase runtime
 
-So the real model is:
-- teammates install your repo
-- your repo pulls MarkItDown
-- your repo decides when to use MarkItDown
-- teammates do not operate MarkItDown directly
+| Phase | Purpose | Runtime command | Main outputs |
+|---|---|---|---|
+| Phase 1 | workspace prep and extraction review | `analyze <workspace>` | `outputs/review/*` |
+| Phase 2 | requirements and implied requirements | `run-phase <workspace> phase_2_requirement_framing` | `outputs/requirements.md`, `outputs/traceability.json` |
+| Phase 3 | protective assumptions | `run-phase <workspace> phase_3_assumptions` | `outputs/assumptions.md` |
+| Phase 4 | storyboard and slide pack | `run-phase <workspace> phase_4_storyboard_and_slides` | `outputs/slide-pack.md` |
+| Phase 5 | visuals and diagrams | `run-phase <workspace> phase_5_visuals_and_diagrams` | `outputs/visual-plan.md`, `outputs/diagrams/*.md` |
+| Phase 6 | coverage, red-team, and final audit | `run-phase <workspace> phase_6_red_team_and_revision` | `outputs/coverage-matrix.md` |
 
-## Operating model
+Before any later phase can run, the current phase must be approved:
+- `approve-phase <workspace>`
 
-| Layer | What the repo does | What Copilot does |
-|---|---|---|
-| Setup | workspace creation, file routing, extraction, artifact persistence | none |
-| Evidence prep | extracted markdown, metadata, traceability, review scaffolds | none |
-| Proposal shaping | starter artifacts only | requirements refinement, implied requirements, assumptions, storyline, slides, visuals, diagrams |
-| QA | red-flag scaffolding, workflow status, runbook | critique, revision, final proposal wording |
+## Specialist personas
 
-## What `analyze` does now
+The repo uses named specialist roles so the operator can see who is active:
+- Atlas — Workflow Conductor
+- Scribe — Requirements Analyst
+- Signal — Implied Requirements Analyst
+- Shield — Assumptions Guardian
+- Arc — Storyboard Architect
+- Forge — Slide Strategist
+- Lens — Visual Strategist
+- Vector — Diagram Architect
+- Ledger — Coverage Mapper
+- Anvil — Response Red Team
+- Beacon — Red-Flag Auditor
 
-`analyze` no longer tries to run an internal LLM bridge.
+Prompt files and instructions require an agent activation banner at the top of each major response.
 
-It prepares only the Phase 1 review bundle by:
-- extracting local files
-- writing evidence artifacts under `working/extracted/`
-- extracting candidate requirement signals for internal counting and runbook guidance
-- writing an extraction review bundle for the first review pass
-- writing red flags for extraction gaps
-- writing a Copilot runbook for the specialist workflow
-- writing workflow status for the orchestrator
+## VS Code experience
 
-It does not create the later-phase drafting artifacts during analysis.
-That means no starter `requirements.md`, `assumptions.md`, `slide-pack.md`, `visual-plan.md`, or `coverage-matrix.md` is generated in Phase 1.
-Those files must only appear when the corresponding phase reaches.
+The repo ships two VS Code control layers.
 
-So the repo becomes the toolkit.
-GitHub Copilot in VS Code becomes the agent runtime.
+### Prompt picker
 
-## Quick start
+Phase prompt files live under:
+- `.github/prompts/`
 
-One-time terminal-only setup:
-- clone the repo
-- create the virtual environment
-- install the repo
+These help Copilot adopt the right specialist and the right phase behavior.
 
-After the repo is installed, stay inside the Copilot UI for the actual workspace workflow.
-There should be no duplicated terminal workflow and no duplicated agent-UI workflow.
-The only repeated terminal commands should be the ones Copilot itself runs for you from the VS Code agent experience.
+### Clickable phase controls
 
-### macOS / Linux
+VS Code tasks live under:
+- `.vscode/tasks.json`
+
+Use `Tasks: Run Task` and choose:
+- `RFP Architect: Doctor / Create Workspace`
+- `RFP Architect: Analyze / Phase 1`
+- `RFP Architect: Approve Current Phase`
+- `RFP Architect: Run Phase 2`
+- `RFP Architect: Run Phase 3`
+- `RFP Architect: Run Phase 4`
+- `RFP Architect: Run Phase 5`
+- `RFP Architect: Run Phase 6`
+
+This is the repo-side answer to the “buttons in UI” requirement.
+It is a permanent VS Code control surface, even though repository files alone still cannot create custom Copilot chat-bubble buttons.
+
+## Getting started
+
+### 1. Install once
+
+macOS / Linux:
 
 ```bash
 git clone <your-repo-url>
@@ -99,7 +203,7 @@ export PYTHONPATH="$PWD/src"
 code .
 ```
 
-### Windows PowerShell
+Windows PowerShell:
 
 ```powershell
 git clone <your-repo-url>
@@ -111,276 +215,97 @@ $env:PYTHONPATH="$PWD\src"
 code .
 ```
 
-## What `doctor` means
-
-`doctor` checks local toolkit readiness, not model-provider readiness.
-
-It also creates the workspace folder when you pass a workspace path.
-That is the only point in the workflow where the repo should create the workspace.
-
-Today `doctor` does two things:
-- checks whether MarkItDown is available in the repo environment
-- creates or verifies the workspace when you run `doctor <workspace>`
-
-If `doctor` is good, the next step is not provider setup.
-The next step is to open VS Code and use GitHub Copilot with the repo.
-
-## Team workflow
-
-### Step 1: run doctor and create the workspace
+### 2. Create the workspace
 
 ```bash
 python3 -m rfp_architect doctor ./workspaces/acme-rfp
 ```
 
-Important:
-- `doctor <workspace>` creates the workspace folder structure
-- `analyze` does not create the workspace
-- do not rely on `init-workspace`; it is deprecated
+`doctor <workspace>` is the only workspace-creation step.
+`analyze` does not create the workspace.
+`init-workspace` is deprecated.
 
-### Step 2: place client files here
+### 3. Drop client files here
 
 ```text
 workspaces/acme-rfp/inputs/raw/
 ```
 
-Optional notes go here:
+Optional operator notes go here:
 
 ```text
 workspaces/acme-rfp/inputs/notes/
 ```
 
-### Step 3: prepare the workspace
+### 4. Run Phase 1
 
 ```bash
 python3 -m rfp_architect analyze ./workspaces/acme-rfp --title "Acme RFP"
 ```
 
-### Step 4: open VS Code + Copilot
+### 5. Continue from VS Code
 
-Then use GitHub Copilot in the editor UI to continue the specialist workflow.
-From this point onward, keep the user workflow in the Copilot UI instead of bouncing between README terminal steps and separate manual chat steps.
+After installation, stay inside the Copilot UI and VS Code task flow.
+Do not run the whole end-to-end specialist sequence from one vague prompt.
+Complete one major phase, stop, approve it, then unlock the next phase.
 
-## Mandatory interaction contract
+## Core commands
 
-Do not start with one giant end-to-end prompt.
-Do not ask Copilot to analyze, draft, diagram, and red-team in one go.
-This repo is meant to be used phase by phase.
+| Command | Purpose |
+|---|---|
+| `python3 -m rfp_architect doctor <workspace>` | checks readiness and creates/verifies the workspace |
+| `python3 -m rfp_architect analyze <workspace> --title "..."` | runs Phase 1 only |
+| `python3 -m rfp_architect approve-phase <workspace>` | records approval and unlocks the next phase |
+| `python3 -m rfp_architect run-phase <workspace> <phase>` | runs one unlocked later phase |
 
-Bad opening prompts:
+## Document extraction
 
-```text
-Analyze this RFP and produce the full final response pack.
-```
+MarkItDown is an internal dependency of this repo.
+Teammates install this repo; they do not operate MarkItDown directly.
 
-```text
-Run the whole workflow and generate all slides, assumptions, diagrams, and the final answer.
-```
+This repo uses:
+- `convert_local(...)`
+- plugins disabled
+- local files only
+- path safety checks for `inputs/raw`
+- sidecar fallback when needed
 
-Use the phased prompts below instead.
+### Native text route
 
-This repo also ships prompt files under `.github/prompts/` for each phase.
-Use those prompt files from the Copilot prompt picker when available.
-If prompt files are not visible yet in VS Code, see `.vscode/settings.json` in this repo.
+These bypass MarkItDown and are read directly:
+- `.txt`
+- `.md`
+- `.csv`
+- `.json`
+- `.yaml`
+- `.yml`
+- `.html`
+- `.htm`
+- `.vtt`
 
-Important limitation:
-- this repo can enforce explicit approval checkpoints in the Copilot conversation
-- GitHub Copilot repository files do not create custom confirmation buttons by themselves
-- use the phase prompt files from the prompt picker, or give explicit approval in chat, to move to the next phase
+### MarkItDown route
 
-## What to write first, second, third
+These are routed through local MarkItDown conversion:
+- `.pdf`
+- `.docx`
+- `.doc`
+- `.pptx`
+- `.ppt`
+- `.xlsx`
+- `.xls`
+- `.png`
+- `.jpg`
+- `.jpeg`
+- `.epub`
+- `.msg`
+- `.xml`
+- `.zip`
 
-If a teammate opens the repo for the first time, use this exact sequence in GitHub Copilot.
+### Sidecar fallback
 
-### First message
-
-Use this to get oriented:
-
-```text
-Run doctor for the workspace path `./workspaces/<client>` and tell me if the local toolkit is ready. Create the workspace if it does not exist yet, then explain where I should put the client files.
-```
-
-Expected outcome:
-- Copilot runs `doctor`
-- confirms whether MarkItDown is available
-- doctor creates the workspace
-- points you to `workspaces/<client>/inputs/raw/`
-- stop after this phase
-- wait for explicit user approval before going further
-
-Files that should exist or be checked after this phase:
-- `workspaces/<client>/inputs/raw/`
-- `workspaces/<client>/inputs/notes/`
-- `workspaces/<client>/working/extracted/`
-- `workspaces/<client>/outputs/review/`
-- `workspaces/<client>/config/project.yaml`
-
-### Second message
-
-After `doctor <workspace>` has already created the workspace and you have added the client files:
-
-```text
-Run analyze for this workspace and show me the outputs that were created. Do not create the workspace in this step.
-```
-
-Expected outcome:
-- Copilot runs `analyze`
-- shows the generated files under `working/extracted/` and `outputs/`
-- stop after this phase
-- wait for explicit user approval before going further
-
-Files that should now exist after this phase:
-- `workspaces/<client>/inputs/raw/`
-- `workspaces/<client>/working/extracted/documents.json`
-- `workspaces/<client>/working/extracted/*.md`
-- `workspaces/<client>/outputs/review/extraction-review.md`
-- `workspaces/<client>/outputs/review/red-flags.md`
-- `workspaces/<client>/outputs/review/specialist-pass-sequence.md`
-- `workspaces/<client>/outputs/review/workflow-status.json`
-- `workspaces/<client>/outputs/review/copilot-runbook.md`
-
-Important:
-- these are phase-1 review artifacts, not a finished proposal response
-- do not expect later-phase drafting artifacts yet
-- do not continue drafting in the same prompt
-- analyze does not create the workspace; if the workspace is missing, go back and run `doctor <workspace>` first
-
-### Third message
-
-After extraction is complete:
-
-```text
-Review the extracted artifacts first, then summarize the explicit requirements, implied requirements, and any extraction gaps or blockers.
-```
-
-Expected outcome:
-- Copilot reads `working/extracted/*.md`
-- checks `outputs/review/extraction-review.md`
-- checks `outputs/review/red-flags.md`
-- tells you what was actually found versus what is still unclear
-- stop after this phase
-- wait for explicit user approval before going further
-
-Files to focus on in this phase:
-- `working/extracted/*.md`
-- `working/extracted/*.json`
-- `outputs/review/extraction-review.md`
-- `outputs/review/red-flags.md`
-
-### Fourth message
-
-When you want proposal drafting to begin:
-
-```text
-Use the specialist workflow to draft the response pack. Favor technology, solution architecture, integration, development, security, environments, migration, testing, and delivery mechanics over commercial material. Produce assumptions, slide direction, visual recommendations, and only the markdown diagram artifacts that are justified. Stop after this phase.
-```
-
-Expected outcome:
-- Copilot uses the specialist agent files in `agents/`
-- drafts response-ready content
-- keeps diagrams in markdown form
-- calls out blockers instead of hiding them
-- wait for explicit user approval before going further
-
-Files to improve in this phase:
-- `outputs/requirements.md`
-- `outputs/traceability.json`
-- `outputs/assumptions.md`
-- `outputs/slide-pack.md`
-
-Guardrail:
-- do not ask for the final polished answer yet
-- do not jump straight into red-team in the same prompt
-
-### Fifth message
-
-When you want visual planning and diagrams:
-
-```text
-Recommend and draft only the justified markdown diagrams for the current slide pack. Keep the focus on architecture, integration, data flow, environments, sequencing, and implementation mechanics. Use more than one diagram family when justified by the RFP, and use approved plain text labels only: no <br> and no inline HTML. Stop after this phase.
-```
-
-Expected outcome:
-- Copilot improves the visual plan
-- creates only the diagrams that are actually justified
-- keeps the output technical and architecture-led
-- wait for explicit user approval before going further
-
-Files to improve in this phase:
-- `outputs/visual-plan.md`
-- `outputs/diagrams/*.md`
-
-### Sixth message
-
-When you want a quality pass:
-
-```text
-Red-team the current response pack, show me weak claims or weak slides, then revise the pack so it reads like a stronger technical vendor response.
-```
-
-Expected outcome:
-- Copilot critiques the current draft
-- strengthens wording
-- improves coverage and response quality
-- keeps assumptions and facts separate
-
-Files to improve in this phase:
-- `outputs/assumptions.md`
-- `outputs/slide-pack.md`
-- `outputs/visual-plan.md`
-- `outputs/review/red-flags.md`
-
-## Short interaction pattern
-
-If you want the shortest possible version, the team can follow this pattern:
-
-1. `Run doctor <workspace>, create the workspace, and tell me where the files go.`
-2. `Run analyze for that workspace.`
-3. `Review extracted artifacts and summarize requirements and blockers.`
-4. `Draft the response pack using the specialist workflow.`
-5. `Draft the justified markdown diagrams.`
-6. `Red-team it and improve it.`
-
-Segmentation rule:
-- complete one major phase per prompt
-- stop after this phase
-- wait for explicit user approval before moving into the next major phase
-
-## Phase-by-phase operating model
-
-Phase 1: Setup and extraction
-- run `doctor <workspace>` so it creates or confirms the workspace
-- place files under `inputs/raw/`
-- run `analyze`
-- stop
-
-Phase 2: Evidence review
-- inspect extracted markdown and metadata
-- create and confirm explicit requirements, implied requirements, and blockers
-- stop
-
-Phase 3: Assumptions
-- enrich `outputs/assumptions.md`
-- focus on technical and delivery protections
-- stop
-
-Phase 4: Slides
-- enrich `outputs/slide-pack.md`
-- focus on architecture, integration, engineering, environments, migration, testing, and sequencing
-- scale the slide pack to the RFP size
-- stop
-
-Phase 5: Visuals and diagrams
-- enrich `outputs/visual-plan.md`
-- create only justified markdown diagrams under `outputs/diagrams/`
-- keep the focus on technical explanation, not decorative visuals
-- stop
-
-Phase 6: Red-team and final strengthening
-- critique the current pack
-- remove weak claims and thin slides
-- tighten assumptions, slide content, and visuals
-- stop
+If one file still fails, place one of these next to the source file:
+- `file.ext.txt`
+- `file.ext.md`
 
 ## Workspace layout
 
@@ -398,153 +323,101 @@ workspaces/<client>/
     project.yaml
 ```
 
-## What files the repo produces
+## Outputs
 
-### Extraction artifacts
+### Review outputs
 
-- `working/extracted/documents.json`
-- `working/extracted/*.md`
-- `working/extracted/*.json`
-
-For MarkItDown-routed files:
-- `.md` is the main evidence artifact
-- `.json` is lightweight metadata from this repo
-- current metadata includes backend, title, source path, preview, conversion API, and markdown character count
-
-### Drafting artifacts
-
-- Phase 2 creates `outputs/requirements.md`
-- Phase 2 creates `outputs/traceability.json`
-- Phase 3 creates `outputs/assumptions.md`
-- Phase 4 creates `outputs/slide-pack.md`
-- Phase 5 creates `outputs/visual-plan.md`
-- Phase 6 creates `outputs/coverage-matrix.md`
-
-### Review artifacts
-
+Created by Phase 1:
 - `outputs/review/extraction-review.md`
 - `outputs/review/red-flags.md`
 - `outputs/review/specialist-pass-sequence.md`
 - `outputs/review/workflow-status.json`
 - `outputs/review/copilot-runbook.md`
 
-## How file handling works
+### Drafting outputs
 
-RFP Architect follows MarkItDown's documented security posture:
-- use the narrowest conversion API needed
-- treat file access as privileged I/O
-- avoid broad or permissive conversion paths
-
-That is why this repo:
-- uses `convert_local(...)`, not broad `convert(...)`
-- keeps MarkItDown plugins disabled
-- uses local files only in the extractor path
-- blocks files that resolve outside `inputs/raw`
-- prefers reviewed sidecar text when a file still fails
-
-### File routing order
-
-| Priority | Route | When it is used |
-|---|---|---|
-| 1 | Native text | for text-like files already handled by the repo |
-| 2 | Sidecar text | when `file.ext.txt` or `file.ext.md` exists next to a routed file |
-| 3 | MarkItDown local conversion | for supported binary / Office / document inputs |
-| 4 | Placeholder + blocking red flag | when none of the above can safely produce evidence |
-
-### Native text route
-
-These bypass MarkItDown and are read directly:
-- `txt`
-- `md`
-- `csv`
-- `json`
-- `yaml`
-- `yml`
-- `html`
-- `htm`
-- `vtt`
-
-### MarkItDown-routed local files
-
-These are routed through MarkItDown local conversion:
-- `pdf`
-- `docx`
-- `doc`
-- `pptx`
-- `ppt`
-- `xlsx`
-- `xls`
-- `png`
-- `jpg`
-- `jpeg`
-- `epub`
-- `msg`
-- `xml`
-- `zip`
-
-### Sidecar fallback
-
-If one file still fails, add either:
-- `file.ext.txt`
-- `file.ext.md`
-
-next to the source file.
-
-### Path safety rule
-
-If a file inside `inputs/raw` is a symlink that resolves outside the workspace raw folder, the repo skips it and records a blocking extraction gap.
-
-## Specialist workflow used in VS Code
-
-1. Workflow Conductor
-2. Requirements Analyst
-3. Implied Requirements Analyst
-4. Assumptions Guardian
-5. Storyboard Architect
-6. Slide Strategist
-7. Visual Strategist
-8. Diagram Architect
-9. Coverage Mapper
-10. Response Red Team
-11. Red-Flag Auditor
-12. Workflow Conductor final gate
+Created only when their phase runs:
+- `outputs/requirements.md`
+- `outputs/traceability.json`
+- `outputs/assumptions.md`
+- `outputs/slide-pack.md`
+- `outputs/visual-plan.md`
+- `outputs/coverage-matrix.md`
+- `outputs/diagrams/*.md`
 
 ## Diagram policy
 
-Diagram generation remains markdown-first.
+Diagram generation is technical and proposal-oriented, not decorative.
 
-All diagram artifacts should stay under:
-- `outputs/diagrams/*.md`
+The runtime pushes for diagram families such as:
+- target-state architecture
+- deployment topology
+- integration landscape
+- interface sequence
+- data flow
+- security zones
+- migration waves
+- dependency maps
+- responsibility matrices
 
-And diagrams should be written with Mermaid fenced blocks.
-No `.mmd` deliverables should be used as the working artifact.
-Use approved plain text labels only: no `<br>` and no inline HTML.
+Rules:
+- use more than one diagram family when justified
+- keep all diagrams in markdown with Mermaid fenced blocks
+- use approved plain text labels only
+- no `<br>`
+- no inline HTML
 
-## Failure handling
+## Limitations
 
-### If `doctor` says MarkItDown is unavailable
-- activate the correct virtual environment
-- reinstall the repo with `python -m pip install -e .`
-- rerun `doctor`
+- Repository files still cannot create custom Copilot chat-bubble buttons.
+  The permanent repo-side fix is VS Code tasks plus runtime phase locking.
+- Quality still depends on good extracted evidence.
+- If MarkItDown is unavailable in the active environment, binary extraction will be limited until the environment is fixed.
 
-### If one routed file still fails
-- add `file.ext.txt` or `file.ext.md`
-- rerun `analyze`
+## Troubleshooting
 
-### If a file is blocked by the path guard
-- copy the real file into `inputs/raw`
-- or add a reviewed sidecar text artifact inside `inputs/raw`
-- rerun `analyze`
+### `doctor` says MarkItDown is unavailable
 
-## Repository contents
+Reinstall the repo in the active environment:
 
-- `README.md` — setup and operating guide
+```bash
+python3 -m pip install -e .
+```
+
+Then rerun:
+
+```bash
+python3 -m rfp_architect doctor ./workspaces/acme-rfp --json
+```
+
+### A routed file still fails
+
+Add a reviewed sidecar file:
+- `file.ext.txt`
+- `file.ext.md`
+
+Then rerun Phase 1.
+
+### A file is blocked by the path guard
+
+Copy the real file into `inputs/raw` or create a reviewed sidecar artifact inside `inputs/raw`.
+
+## Repository structure
+
+- `src/rfp_architect/` — runtime, extraction, and phase-control code
+- `agents/` — front-door and specialist personas
 - `.github/copilot-instructions.md` — always-on Copilot workflow rules
-- `.github/prompts/` — phase-by-phase prompt files for the VS Code prompt picker
-- `.vscode/settings.json` — enables prompt-file support for the workspace
-- `AGENTS.md` — repo-level instructions for coding/chat agents
-- `agents/` — front-door and specialist personas for Copilot-driven review
-- `prompts/` — reusable prompt text for editor-driven workflows
-- `src/rfp_architect/` — toolkit code
+- `.github/prompts/` — phase prompt files for the prompt picker
+- `.vscode/tasks.json` — clickable VS Code phase controls
 - `tests/` — automated checks
 - `examples/sample-client-rfp/` — sample workspace
+
+## Current status
+
+This repo now supports:
+- runtime-enforced phase progression
+- approval-gated artifact creation
+- VS Code task-based phase controls
+- evidence-first extraction review
+- technical, markdown-first diagram scaffolding
+- later-phase runtime artifact creation instead of prompt-only hope

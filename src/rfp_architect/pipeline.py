@@ -207,6 +207,41 @@ class AnalysisResult:
     extraction_review_path: Path
 
 
+@dataclass(slots=True)
+class PhaseRunResult:
+    phase: str
+    created_paths: list[Path]
+    workflow_status_path: Path
+
+
+PHASE_SEQUENCE = [
+    "phase_1_workspace_and_extraction_review",
+    "phase_2_requirement_framing",
+    "phase_3_assumptions",
+    "phase_4_storyboard_and_slides",
+    "phase_5_visuals_and_diagrams",
+    "phase_6_red_team_and_revision",
+]
+
+PHASE_METADATA = {
+    "phase_1_workspace_and_extraction_review": {"agent": "Atlas", "role": "Workflow Conductor", "created_attrs": ["extraction_review_path", "red_flags_path", "specialist_sequence_path", "workflow_status_path", "copilot_runbook_path"]},
+    "phase_2_requirement_framing": {"agent": "Scribe + Signal", "role": "Requirements and Implied Requirements", "created_attrs": ["requirements_path", "traceability_path"]},
+    "phase_3_assumptions": {"agent": "Shield", "role": "Assumptions Guardian", "created_attrs": ["assumptions_path"]},
+    "phase_4_storyboard_and_slides": {"agent": "Arc + Forge", "role": "Storyboard and Slide Strategy", "created_attrs": ["slide_pack_path"]},
+    "phase_5_visuals_and_diagrams": {"agent": "Lens + Vector", "role": "Visual Strategy and Diagram Generation", "created_attrs": ["visual_plan_path"]},
+    "phase_6_red_team_and_revision": {"agent": "Ledger + Anvil + Beacon", "role": "Coverage, Red Team, and Final Audit", "created_attrs": ["coverage_matrix_path"]},
+}
+
+LATER_PHASE_OUTPUT_ATTRS = [
+    "requirements_path",
+    "traceability_path",
+    "assumptions_path",
+    "slide_pack_path",
+    "visual_plan_path",
+    "coverage_matrix_path",
+]
+
+
 class MarkItDownExtractor:
     def __init__(self) -> None:
         self._converter = None
@@ -256,8 +291,7 @@ def analyze_workspace(workspace: Path, title: str | None = None) -> AnalysisResu
     if not workspace_is_initialized(workspace):
         raise RuntimeError(f"Run doctor {workspace} before analyze so the workspace is created in the doctor phase.")
     extracted_dir = workspace / "working" / "extracted"
-    diagrams_dir = workspace / "outputs" / "diagrams"
-    diagrams_dir.mkdir(parents=True, exist_ok=True)
+    reset_later_phase_outputs(workspace)
 
     documents = load_documents(workspace / "inputs" / "raw")
     write_extracted_artifacts(documents, extracted_dir)
@@ -321,6 +355,257 @@ def analyze_workspace(workspace: Path, title: str | None = None) -> AnalysisResu
         copilot_runbook_path=copilot_runbook_path,
         extraction_review_path=extraction_review_path,
     )
+
+
+def load_documents_from_manifest(workspace: Path) -> list[DocumentRecord]:
+    manifest_path = workspace / "working" / "extracted" / "documents.json"
+    if not manifest_path.exists():
+        raise RuntimeError(f"Run analyze {workspace} first so extracted evidence exists before phase execution.")
+    payload = json.loads(manifest_path.read_text(encoding="utf-8"))
+    documents: list[DocumentRecord] = []
+    for item in payload:
+        documents.append(
+            DocumentRecord(
+                path=str(item.get("path", "")),
+                suffix=str(item.get("suffix", "")),
+                status=str(item.get("status", "placeholder")),
+                content=str(item.get("content", "")),
+                extraction_method=str(item.get("extraction_method", "unknown")),
+                artifact_path=str(item.get("artifact_path")) if item.get("artifact_path") else None,
+                structured_artifact_path=str(item.get("structured_artifact_path")) if item.get("structured_artifact_path") else None,
+            )
+        )
+    return documents
+
+
+def traceability_payload(requirements: Iterable[Requirement]) -> list[dict[str, str]]:
+    return [
+        {
+            "req_id": requirement.req_id,
+            "kind": requirement.kind,
+            "category": requirement.category,
+            "text": requirement.text,
+            "source_path": requirement.source_path,
+            "source_excerpt": requirement.source_excerpt,
+        }
+        for requirement in requirements
+    ]
+
+
+def reset_later_phase_outputs(workspace: Path) -> None:
+    output_paths = output_paths_for_workspace(workspace)
+    for attr in LATER_PHASE_OUTPUT_ATTRS:
+        path = output_paths[attr]
+        if path.exists():
+            path.unlink()
+    diagrams_dir = workspace / "outputs" / "diagrams"
+    if diagrams_dir.exists():
+        for file_path in diagrams_dir.glob("*.md"):
+            file_path.unlink()
+
+
+def workflow_status_path_for(workspace: Path) -> Path:
+    return output_paths_for_workspace(workspace)["workflow_status_path"]
+
+
+def load_workflow_status(workspace: Path) -> dict[str, object]:
+    status_path = workflow_status_path_for(workspace)
+    if not status_path.exists():
+        raise RuntimeError(f"Run analyze {workspace} first so workflow status exists.")
+    return json.loads(status_path.read_text(encoding="utf-8"))
+
+
+def save_workflow_status(workspace: Path, status: dict[str, object]) -> Path:
+    status_path = workflow_status_path_for(workspace)
+    status_path.write_text(json.dumps(status, indent=2), encoding="utf-8")
+    return status_path
+
+
+def next_phase_after(phase: str) -> str | None:
+    try:
+        index = PHASE_SEQUENCE.index(phase)
+    except ValueError as exc:
+        raise RuntimeError(f"Unknown phase: {phase}") from exc
+    if index + 1 >= len(PHASE_SEQUENCE):
+        return None
+    return PHASE_SEQUENCE[index + 1]
+
+
+def workflow_next_steps(current_phase: str, next_phase: str | None, awaiting_approval: bool) -> list[str]:
+    steps = ["Open outputs/review/copilot-runbook.md in VS Code."]
+    if awaiting_approval:
+        steps.append(f"Review {current_phase}, then approve it before any later runtime phase can run.")
+        if next_phase:
+            steps.append(f"After approval, run {next_phase} from the CLI or the matching VS Code task.")
+        else:
+            steps.append("After approval, treat the pack as ready for human review and final refinement.")
+    else:
+        if next_phase:
+            steps.append(f"Run {next_phase} from the CLI or the matching VS Code task.")
+        else:
+            steps.append("All runtime phases are complete. Perform the final human review.")
+    return steps
+
+
+def approve_current_phase(workspace: Path) -> Path:
+    workspace = Path(workspace)
+    status = load_workflow_status(workspace)
+    if not status.get("user_confirmation_required"):
+        raise RuntimeError("No pending phase approval is required right now.")
+    current_phase = str(status.get("current_phase"))
+    approved_value = status.get("approved_phases", [])
+    approved_phases = list(approved_value) if isinstance(approved_value, list) else []
+    if current_phase not in approved_phases:
+        approved_phases.append(current_phase)
+    status["approved_phases"] = approved_phases
+    status["user_confirmation_required"] = False
+    status["phase_state"] = "approved"
+    next_phase = next_phase_after(current_phase)
+    status["next_phase"] = next_phase
+    status["allowed_actions"] = ([f"run-phase {next_phase}"] if next_phase else [])
+    status["next_steps"] = workflow_next_steps(current_phase, next_phase, awaiting_approval=False)
+    return save_workflow_status(workspace, status)
+
+
+def build_visual_plan(requirements: list[Requirement]) -> tuple[str, list[tuple[str, str]]]:
+    categories = unique_requirement_categories(requirements)
+    recommendations: list[tuple[str, str]] = []
+    if "architecture" in categories:
+        recommendations.append(("target-state-architecture", "Target-State Solution Architecture"))
+        recommendations.append(("deployment-topology", "Deployment and Environment Topology"))
+    if "integration" in categories:
+        recommendations.append(("integration-landscape", "Integration Landscape"))
+        recommendations.append(("interface-sequence", "Interface Sequence Flow"))
+        recommendations.append(("data-flow", "Data Flow and Handoffs"))
+    if "security" in categories:
+        recommendations.append(("security-zones", "Security Zones and Trust Boundaries"))
+    if "migration" in categories:
+        recommendations.append(("migration-waves", "Migration and Cutover Waves"))
+    if "dependency" in categories or "delivery" in categories:
+        recommendations.append(("dependency-map", "Delivery Dependencies"))
+        recommendations.append(("responsibility-matrix", "Responsibility Matrix"))
+    unique_recommendations: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for slug, title in recommendations:
+        if slug in seen:
+            continue
+        seen.add(slug)
+        unique_recommendations.append((slug, title))
+    lines = [
+        "Visual Plan\n",
+        "Status: Phase 5 runtime-created scaffold.",
+        "",
+        "Recommended diagram set:",
+    ]
+    if not unique_recommendations:
+        lines.append("- No strong technical diagram recommendation was inferred yet.")
+    for slug, title in unique_recommendations:
+        lines.append(f"- {title} ({slug})")
+    lines.append("")
+    lines.append("Rules:")
+    lines.append("- grow the diagram set with the RFP size and technical density")
+    lines.append("- use more than one diagram family when justified")
+    lines.append("- use plain text labels only: no <br> and no inline HTML")
+    return "\n".join(lines).strip() + "\n", unique_recommendations
+
+
+def sanitize_diagram_label(text: str) -> str:
+    cleaned = re.sub(r"<[^>]+>", " ", text)
+    cleaned = cleaned.replace("\n", " ").replace("\r", " ")
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    return cleaned
+
+
+def diagram_mermaid_for(slug: str, title: str) -> str:
+    safe_title = sanitize_diagram_label(title)
+    diagrams = {
+        "target-state-architecture": f"graph TD\n    Client[Client Channels] --> API[Experience/API Layer]\n    API --> Services[Core Services]\n    Services --> Data[Shared Data Services]\n    Services --> Integrations[Enterprise Integrations]\n    Integrations --> External[Client Systems]\n    note1[{safe_title}]",
+        "deployment-topology": f"graph TD\n    Dev[Dev Environment] --> Test[Test Environment]\n    Test --> Stage[Staging Environment]\n    Stage --> Prod[Production Environment]\n    Prod --> Obs[Monitoring and Operations]\n    note1[{safe_title}]",
+        "integration-landscape": f"graph LR\n    Solution[Solution Platform] --> ERP[ERP]\n    Solution --> CRM[CRM]\n    Solution --> IAM[Identity]\n    Solution --> Reporting[Reporting]\n    note1[{safe_title}]",
+        "interface-sequence": f"sequenceDiagram\n    participant Client\n    participant Platform\n    participant Integration\n    participant External\n    Client->>Platform: Request\n    Platform->>Integration: Orchestrate call\n    Integration->>External: Invoke interface\n    External-->>Integration: Response\n    Integration-->>Platform: Normalized payload\n    Platform-->>Client: Outcome",
+        "data-flow": f"flowchart LR\n    Source[Source Systems] --> Ingest[Ingestion Layer]\n    Ingest --> Transform[Transformation and Validation]\n    Transform --> Core[Core Platform]\n    Core --> Reporting[Reporting and Analytics]\n    note1[{safe_title}]",
+        "security-zones": f"graph TD\n    User[User Zone] --> Edge[Edge and Access Control]\n    Edge --> App[Application Zone]\n    App --> Data[Data Zone]\n    App --> Audit[Audit and Monitoring]\n    note1[{safe_title}]",
+        "migration-waves": f"flowchart LR\n    Wave1[Wave 1 Baseline] --> Wave2[Wave 2 Core Migration]\n    Wave2 --> Wave3[Wave 3 Integration Cutover]\n    Wave3 --> Wave4[Wave 4 Stabilization]\n    note1[{safe_title}]",
+        "dependency-map": f"graph TD\n    Architecture[Architecture Decisions] --> Build[Build Workstream]\n    Build --> Testing[Testing Workstream]\n    Build --> Integrations[Integration Workstream]\n    Testing --> Cutover[Cutover Readiness]\n    Integrations --> Cutover\n    note1[{safe_title}]",
+        "responsibility-matrix": f"flowchart TD\n    Vendor[Vendor Team] --> Design[Architecture and Design]\n    Client[Client Team] --> Access[Access and SME Inputs]\n    Shared[Shared Ownership] --> Testing[Integration Testing]\n    Shared --> Cutover[Cutover Coordination]\n    note1[{safe_title}]",
+    }
+    return diagrams.get(slug, f"flowchart TD\n    A[{safe_title}] --> B[Details to be refined]")
+
+
+def write_diagram_scaffolds(diagrams_dir: Path, requirements: list[Requirement]) -> list[Path]:
+    diagrams_dir.mkdir(parents=True, exist_ok=True)
+    _, recommendations = build_visual_plan(requirements)
+    created: list[Path] = []
+    for index, (slug, title) in enumerate(recommendations, start=1):
+        path = diagrams_dir / f"{index:02d}-{slug}.md"
+        content = "\n".join([
+            f"# {sanitize_diagram_label(title)}",
+            "",
+            "```mermaid",
+            diagram_mermaid_for(slug, title),
+            "```",
+            "",
+            "Notes:",
+            "- Plain text labels only.",
+            "- Refine technical detail in Phase 5.",
+        ]) + "\n"
+        path.write_text(content, encoding="utf-8")
+        created.append(path)
+    return created
+
+
+def run_phase(workspace: Path, phase: str) -> PhaseRunResult:
+    workspace = Path(workspace)
+    status = load_workflow_status(workspace)
+    if status.get("user_confirmation_required"):
+        raise RuntimeError("Current phase is still awaiting explicit approval. Run approve-phase before executing the next phase.")
+    expected_phase = status.get("next_phase")
+    if phase != expected_phase:
+        raise RuntimeError(f"Phase {phase} is not currently unlocked. Expected next phase: {expected_phase}.")
+
+    documents = load_documents_from_manifest(workspace)
+    requirements = extract_requirements(documents)
+    output_paths = output_paths_for_workspace(workspace)
+    created_paths: list[Path] = []
+
+    if phase == "phase_2_requirement_framing":
+        output_paths["requirements_path"].write_text(render_requirements(requirements), encoding="utf-8")
+        output_paths["traceability_path"].write_text(json.dumps(traceability_payload(requirements), indent=2), encoding="utf-8")
+        created_paths.extend([output_paths["requirements_path"], output_paths["traceability_path"]])
+    elif phase == "phase_3_assumptions":
+        output_paths["assumptions_path"].write_text(render_assumptions_scaffold(requirements), encoding="utf-8")
+        created_paths.append(output_paths["assumptions_path"])
+    elif phase == "phase_4_storyboard_and_slides":
+        output_paths["slide_pack_path"].write_text(render_slide_pack_scaffold(requirements), encoding="utf-8")
+        created_paths.append(output_paths["slide_pack_path"])
+    elif phase == "phase_5_visuals_and_diagrams":
+        visual_plan, _ = build_visual_plan(requirements)
+        output_paths["visual_plan_path"].write_text(visual_plan, encoding="utf-8")
+        created_paths.append(output_paths["visual_plan_path"])
+        created_paths.extend(write_diagram_scaffolds(workspace / "outputs" / "diagrams", requirements))
+    elif phase == "phase_6_red_team_and_revision":
+        output_paths["coverage_matrix_path"].write_text(render_coverage_matrix(build_pending_coverage_matrix(requirements)), encoding="utf-8")
+        created_paths.append(output_paths["coverage_matrix_path"])
+    else:
+        raise RuntimeError(f"Unsupported phase: {phase}")
+
+    phase_meta = PHASE_METADATA[phase]
+    status["current_phase"] = phase
+    status["current_agent"] = phase_meta["agent"]
+    status["current_agent_role"] = phase_meta["role"]
+    status["user_confirmation_required"] = True
+    status["phase_state"] = "completed_pending_approval"
+    completed_value = status.get("completed_phases", [])
+    completed_phases = list(completed_value) if isinstance(completed_value, list) else []
+    if phase not in completed_phases:
+        completed_phases.append(phase)
+    status["completed_phases"] = completed_phases
+    next_phase = next_phase_after(phase)
+    status["next_phase"] = next_phase
+    status["allowed_actions"] = ["approve-phase"]
+    status["next_steps"] = workflow_next_steps(phase, next_phase, awaiting_approval=True)
+    save_workflow_status(workspace, status)
+    return PhaseRunResult(phase=phase, created_paths=created_paths, workflow_status_path=workflow_status_path_for(workspace))
 
 
 def build_pending_coverage_matrix(requirements: list[Requirement]) -> list[CoverageRow]:
@@ -393,16 +678,21 @@ def build_workflow_status(
         "current_phase": "phase_1_workspace_and_extraction_review",
         "current_agent": "Atlas",
         "current_agent_role": "Workflow Conductor",
+        "phase_state": "completed_pending_approval",
+        "completed_phases": ["phase_1_workspace_and_extraction_review"],
+        "approved_phases": [],
+        "next_phase": "phase_2_requirement_framing",
+        "allowed_actions": ["approve-phase"],
         "user_confirmation_required": True,
         "extracted_document_count": len(documents),
         "candidate_requirement_count": len(requirements),
         "blocking_red_flag_count": sum(1 for flag in red_flags if flag.severity == "blocking"),
         "warning_red_flag_count": sum(1 for flag in red_flags if flag.severity != "blocking"),
-        "next_steps": [
-            "Open outputs/review/copilot-runbook.md in VS Code.",
-            "Complete Phase 1 only, then stop and review the extracted evidence.",
-            "Wait for explicit user approval before moving into the next major drafting phase.",
-        ],
+        "next_steps": workflow_next_steps(
+            "phase_1_workspace_and_extraction_review",
+            "phase_2_requirement_framing",
+            awaiting_approval=True,
+        ),
     }
 
 

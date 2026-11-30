@@ -4,6 +4,8 @@ Agent activation banner: Ledger / Coverage Mapper | Phase 6
 
 Tasks
 
+- Start this phase only after Phase 5 has been approved.
+- Use `python3 -m rfp_architect run-phase <workspace> phase_6_red_team_and_revision` or the `RFP Architect: Run Phase 6` task before editing outputs.
 - Read the current requirements, assumptions, slide pack, visual plan, and red flags.
 - Create or refine `outputs/coverage-matrix.md` if it is missing.
 - Then switch to Anvil / Response Red Team.

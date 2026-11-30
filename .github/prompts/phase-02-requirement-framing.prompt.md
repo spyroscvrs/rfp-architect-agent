@@ -4,6 +4,8 @@ Agent activation banner: Scribe / Requirements Analyst | Phase 2
 
 Tasks
 
+- Start this phase only after Phase 1 has been approved.
+- Use `python3 -m rfp_architect run-phase <workspace> phase_2_requirement_framing` or the `RFP Architect: Run Phase 2` task before editing outputs.
 - Read `working/extracted/documents.json`.
 - Read extracted markdown artifacts in order.
 - Use extracted JSON when structure matters.
@@ -17,3 +19,4 @@ Response rules
 - Keep explicit and implied requirements distinct.
 - Stop after this phase.
 - Ask for explicit user approval before moving to Phase 3.
+- When the user approves, use `python3 -m rfp_architect approve-phase <workspace>` or the `RFP Architect: Approve Current Phase` task.

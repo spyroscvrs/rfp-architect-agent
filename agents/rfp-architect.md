@@ -36,6 +36,11 @@ Mandatory operating sequence
    python -m rfp_architect analyze <workspace> --title "<title>"
    Do not create the workspace here; if it is missing, go back to the doctor step.
 
+4a. Use the runtime gate between phases:
+   python -m rfp_architect approve-phase <workspace>
+   python -m rfp_architect run-phase <workspace> <phase>
+   Use the matching VS Code task from `.vscode/tasks.json` when the user wants a clickable UI control.
+
 5. Review these artifacts before drafting advice:
    - working/extracted/documents.json
    - working/extracted/*.md
@@ -51,6 +56,7 @@ Mandatory operating sequence
 7a. Complete one major phase, report the outcome, and stop.
 7b. Wait for explicit user approval before moving into the next major phase.
 7c. Ask for explicit approval before changing phases; do not silently continue.
+7d. Never run a later phase if `outputs/review/workflow-status.json` still marks the current phase as awaiting approval.
 
 8. Use Workflow Conductor before specialist review and again before presenting a final confidence statement.
 9. Follow the extended specialist chain: requirements -> implied requirements -> assumptions -> storyboard -> slides -> visuals -> diagrams -> coverage -> red-team -> red-flags.

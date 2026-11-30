@@ -3,9 +3,29 @@
   "workspace": "examples/sample-client-rfp",
   "workflow_mode": "vscode-copilot",
   "proposal_drafting_status": "segmented_editor_workflow",
-  "current_phase": "phase_1_workspace_and_extraction_review",
-  "current_agent": "Atlas",
-  "current_agent_role": "Workflow Conductor",
+  "current_phase": "phase_6_red_team_and_revision",
+  "current_agent": "Ledger + Anvil + Beacon",
+  "current_agent_role": "Coverage, Red Team, and Final Audit",
+  "phase_state": "completed_pending_approval",
+  "completed_phases": [
+    "phase_1_workspace_and_extraction_review",
+    "phase_2_requirement_framing",
+    "phase_3_assumptions",
+    "phase_4_storyboard_and_slides",
+    "phase_5_visuals_and_diagrams",
+    "phase_6_red_team_and_revision"
+  ],
+  "approved_phases": [
+    "phase_1_workspace_and_extraction_review",
+    "phase_2_requirement_framing",
+    "phase_3_assumptions",
+    "phase_4_storyboard_and_slides",
+    "phase_5_visuals_and_diagrams"
+  ],
+  "next_phase": null,
+  "allowed_actions": [
+    "approve-phase"
+  ],
   "user_confirmation_required": true,
   "extracted_document_count": 1,
   "candidate_requirement_count": 4,
@@ -13,7 +33,7 @@
   "warning_red_flag_count": 0,
   "next_steps": [
     "Open outputs/review/copilot-runbook.md in VS Code.",
-    "Complete Phase 1 only, then stop and review the extracted evidence.",
-    "Wait for explicit user approval before moving into the next major drafting phase."
+    "Review phase_6_red_team_and_revision, then approve it before any later runtime phase can run.",
+    "After approval, treat the pack as ready for human review and final refinement."
   ]
 }

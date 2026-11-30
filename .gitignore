@@ -1,6 +1,8 @@
 .runtime/
 __pycache__/
 *.pyc
+*.egg-info/
+.venv/
 .DS_Store
 workspaces/
 

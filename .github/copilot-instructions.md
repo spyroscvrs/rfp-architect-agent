@@ -6,10 +6,12 @@ Always-on rules
 
 - Treat `doctor <workspace>` as the only workspace-creation step.
 - Treat `analyze <workspace>` as a Phase 1 preparation step only.
+- Treat `approve-phase <workspace>` and `run-phase <workspace> <phase>` as the runtime control plane.
 - Do not create later-phase artifacts during `analyze`.
 - After the repo is installed, stay inside the Copilot UI for the working flow.
 - Do not split the same repeated instructions across manual terminal steps and separate chat-only steps.
 - If you need to run a command, run it from the Copilot-controlled terminal flow and report the result in chat.
+- Prefer the clickable tasks in `.vscode/tasks.json` when the user wants a VS Code UI control instead of typing commands.
 
 Phase discipline
 
@@ -17,6 +19,7 @@ Phase discipline
 - Stop after the current phase.
 - Wait for explicit user approval before moving into the next phase.
 - Do not run the full end-to-end sequence from one vague prompt.
+- Do not run a locked phase; use the runtime state in `outputs/review/workflow-status.json`.
 
 Agent activation banner
 
