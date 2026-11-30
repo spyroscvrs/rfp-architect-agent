@@ -5,6 +5,21 @@ import re
 from pathlib import Path
 from typing import Iterable
 
+from .architecture import (
+    architecture_model_to_json,
+    build_assumptions,
+    build_coverage_rows,
+    build_diagram_specs,
+    build_slide_specs,
+    load_architecture_model,
+    render_assumptions_markdown,
+    render_coverage_matrix_markdown,
+    render_slide_pack_markdown,
+    render_visual_plan_markdown,
+    run_red_team_rewrite,
+    save_architecture_model,
+    write_diagram_artifacts,
+)
 from .extraction import (
     MarkItDownExtractor,
     extract_requirements,
@@ -53,13 +68,16 @@ def analyze_workspace(workspace: Path, title: str | None = None) -> AnalysisResu
 
     output_paths = output_paths_for_workspace(workspace)
     requirements_path = output_paths["requirements_path"]
+    architecture_model_path = output_paths["architecture_model_path"]
     assumptions_path = output_paths["assumptions_path"]
     slide_pack_path = output_paths["slide_pack_path"]
     visual_plan_path = output_paths["visual_plan_path"]
     traceability_path = output_paths["traceability_path"]
     coverage_matrix_path = output_paths["coverage_matrix_path"]
+    diagram_specs_path = output_paths["diagram_specs_path"]
     specialist_sequence_path = output_paths["specialist_sequence_path"]
     red_flags_path = output_paths["red_flags_path"]
+    red_team_findings_path = output_paths["red_team_findings_path"]
     workflow_status_path = output_paths["workflow_status_path"]
     copilot_runbook_path = output_paths["copilot_runbook_path"]
     extraction_review_path = output_paths["extraction_review_path"]
@@ -96,13 +114,16 @@ def analyze_workspace(workspace: Path, title: str | None = None) -> AnalysisResu
     return AnalysisResult(
         workspace=workspace,
         requirements_path=requirements_path,
+        architecture_model_path=architecture_model_path,
         assumptions_path=assumptions_path,
         slide_pack_path=slide_pack_path,
         visual_plan_path=visual_plan_path,
         traceability_path=traceability_path,
         coverage_matrix_path=coverage_matrix_path,
+        diagram_specs_path=diagram_specs_path,
         specialist_sequence_path=specialist_sequence_path,
         red_flags_path=red_flags_path,
+        red_team_findings_path=red_team_findings_path,
         workflow_status_path=workflow_status_path,
         copilot_runbook_path=copilot_runbook_path,
         extraction_review_path=extraction_review_path,
@@ -157,8 +178,9 @@ def reset_later_phase_outputs(workspace: Path) -> None:
             path.unlink()
     diagrams_dir = workspace / "outputs" / "diagrams"
     if diagrams_dir.exists():
-        for file_path in diagrams_dir.glob("*.md"):
-            file_path.unlink()
+        for file_path in diagrams_dir.iterdir():
+            if file_path.is_file():
+                file_path.unlink()
 
 
 def build_visual_plan(requirements: list[Requirement]) -> tuple[str, list[tuple[str, str]]]:
@@ -261,25 +283,54 @@ def run_phase(workspace: Path, phase: str) -> PhaseRunResult:
     requirements = extract_requirements(documents)
     output_paths = output_paths_for_workspace(workspace)
     created_paths: list[Path] = []
+    model_title = status.get("title")
+    approved_title = model_title if isinstance(model_title, str) and model_title.strip() else workspace.name
 
     if phase == "phase_2_requirement_framing":
+        architecture_model = architecture_model_to_json(approved_title, requirements)
         output_paths["requirements_path"].write_text(render_requirements(requirements), encoding="utf-8")
         output_paths["traceability_path"].write_text(json.dumps(traceability_payload(requirements), indent=2), encoding="utf-8")
-        created_paths.extend([output_paths["requirements_path"], output_paths["traceability_path"]])
+        save_architecture_model(output_paths["architecture_model_path"], architecture_model)
+        created_paths.extend([output_paths["requirements_path"], output_paths["traceability_path"], output_paths["architecture_model_path"]])
     elif phase == "phase_3_assumptions":
-        output_paths["assumptions_path"].write_text(render_assumptions_scaffold(requirements), encoding="utf-8")
+        architecture_model = load_architecture_model(output_paths["architecture_model_path"])
+        build_assumptions(architecture_model)
+        output_paths["assumptions_path"].write_text(render_assumptions_markdown(architecture_model), encoding="utf-8")
+        save_architecture_model(output_paths["architecture_model_path"], architecture_model)
         created_paths.append(output_paths["assumptions_path"])
     elif phase == "phase_4_storyboard_and_slides":
-        output_paths["slide_pack_path"].write_text(render_slide_pack_scaffold(requirements), encoding="utf-8")
+        architecture_model = load_architecture_model(output_paths["architecture_model_path"])
+        build_slide_specs(architecture_model)
+        output_paths["slide_pack_path"].write_text(render_slide_pack_markdown(architecture_model), encoding="utf-8")
+        save_architecture_model(output_paths["architecture_model_path"], architecture_model)
         created_paths.append(output_paths["slide_pack_path"])
     elif phase == "phase_5_visuals_and_diagrams":
-        visual_plan, _ = build_visual_plan(requirements)
-        output_paths["visual_plan_path"].write_text(visual_plan, encoding="utf-8")
+        architecture_model = load_architecture_model(output_paths["architecture_model_path"])
+        build_diagram_specs(architecture_model)
+        output_paths["visual_plan_path"].write_text(render_visual_plan_markdown(architecture_model), encoding="utf-8")
+        save_architecture_model(output_paths["architecture_model_path"], architecture_model)
         created_paths.append(output_paths["visual_plan_path"])
-        created_paths.extend(write_diagram_scaffolds(workspace / "outputs" / "diagrams", requirements))
+        created_paths.extend(write_diagram_artifacts(workspace / "outputs" / "diagrams", architecture_model))
     elif phase == "phase_6_red_team_and_revision":
-        output_paths["coverage_matrix_path"].write_text(render_coverage_matrix(build_pending_coverage_matrix(requirements)), encoding="utf-8")
-        created_paths.append(output_paths["coverage_matrix_path"])
+        architecture_model = load_architecture_model(output_paths["architecture_model_path"])
+        current_slide_pack_text = output_paths["slide_pack_path"].read_text(encoding="utf-8") if output_paths["slide_pack_path"].exists() else None
+        architecture_model, findings_report, rewrite_applied = run_red_team_rewrite(architecture_model, current_slide_pack_text=current_slide_pack_text)
+        output_paths["red_team_findings_path"].write_text(findings_report, encoding="utf-8")
+        if rewrite_applied or not output_paths["slide_pack_path"].exists():
+            output_paths["slide_pack_path"].write_text(render_slide_pack_markdown(architecture_model), encoding="utf-8")
+        output_paths["visual_plan_path"].write_text(render_visual_plan_markdown(architecture_model), encoding="utf-8")
+        coverage_rows = build_coverage_rows(architecture_model)
+        output_paths["coverage_matrix_path"].write_text(render_coverage_matrix_markdown(coverage_rows), encoding="utf-8")
+        save_architecture_model(output_paths["architecture_model_path"], architecture_model)
+        created_paths.extend(
+            [
+                output_paths["red_team_findings_path"],
+                output_paths["slide_pack_path"],
+                output_paths["visual_plan_path"],
+                output_paths["coverage_matrix_path"],
+            ]
+        )
+        created_paths.extend(write_diagram_artifacts(workspace / "outputs" / "diagrams", architecture_model))
     else:
         raise RuntimeError(f"Unsupported phase: {phase}")
 

@@ -196,7 +196,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(status["approved_phases"], ["phase_1_workspace_and_extraction_review"])
         self.assertIn("run-phase phase_2_requirement_framing", status["allowed_actions"])
 
-    def test_phase_two_runtime_creates_requirements_and_traceability(self) -> None:
+    def test_phase_two_runtime_creates_requirements_traceability_and_architecture_model(self) -> None:
         temp_dir, workspace = self.prepare_phase_one_workspace()
         self.addCleanup(temp_dir.cleanup)
         approve_current_phase(workspace)
@@ -205,15 +205,21 @@ class PipelineTests(unittest.TestCase):
 
         self.assertEqual(result.phase, "phase_2_requirement_framing")
         created = {path.name for path in result.created_paths}
-        self.assertEqual(created, {"requirements.md", "traceability.json"})
+        self.assertEqual(created, {"requirements.md", "traceability.json", "architecture-model.json"})
         self.assertTrue((workspace / "outputs" / "requirements.md").exists())
         self.assertTrue((workspace / "outputs" / "traceability.json").exists())
+        architecture_model_path = workspace / "outputs" / "architecture-model.json"
+        self.assertTrue(architecture_model_path.exists())
+        architecture_model = json.loads(architecture_model_path.read_text(encoding="utf-8"))
+        self.assertEqual(architecture_model["requirements"][0]["req_id"], "REQ-001")
+        self.assertTrue(architecture_model["systems"])
+        self.assertTrue(architecture_model["integrations"])
         status = json.loads(result.workflow_status_path.read_text(encoding="utf-8"))
         self.assertEqual(status["current_phase"], "phase_2_requirement_framing")
         self.assertTrue(status["user_confirmation_required"])
         self.assertEqual(status["next_phase"], "phase_3_assumptions")
 
-    def test_runtime_progression_creates_later_phase_artifacts_and_diagrams(self) -> None:
+    def test_runtime_progression_creates_evidence_driven_artifacts_and_real_coverage(self) -> None:
         temp_dir, workspace = self.prepare_phase_one_workspace()
         self.addCleanup(temp_dir.cleanup)
 
@@ -228,10 +234,13 @@ class PipelineTests(unittest.TestCase):
         approve_current_phase(workspace)
         final_result = run_phase(workspace, "phase_6_red_team_and_revision")
 
+        self.assertTrue((workspace / "outputs" / "architecture-model.json").exists())
         self.assertTrue((workspace / "outputs" / "assumptions.md").exists())
         self.assertTrue((workspace / "outputs" / "slide-pack.md").exists())
         self.assertTrue((workspace / "outputs" / "visual-plan.md").exists())
         self.assertTrue((workspace / "outputs" / "coverage-matrix.md").exists())
+        self.assertTrue((workspace / "outputs" / "diagrams" / "diagram-specs.json").exists())
+        self.assertTrue((workspace / "outputs" / "review" / "red-team-findings.md").exists())
 
         diagram_paths = sorted((workspace / "outputs" / "diagrams").glob("*.md"))
         self.assertGreaterEqual(len(diagram_paths), 4)
@@ -241,15 +250,150 @@ class PipelineTests(unittest.TestCase):
             self.assertNotIn("<br>", text.lower())
             self.assertNotIn("<div", text.lower())
 
+        diagram_specs = json.loads((workspace / "outputs" / "diagrams" / "diagram-specs.json").read_text(encoding="utf-8"))
+        self.assertTrue(any(node.get("label") == "ERP" for spec in diagram_specs for node in spec.get("nodes", [])))
+        self.assertTrue(any(edge.get("target_label") == "ERP" for spec in diagram_specs for edge in spec.get("edges", [])))
+
+        slide_pack_text = (workspace / "outputs" / "slide-pack.md").read_text(encoding="utf-8").lower()
+        self.assertIn("linked requirement ids:", slide_pack_text)
+        self.assertIn("rfp response intent:", slide_pack_text)
+        self.assertIn("subtitle:", slide_pack_text)
+
+        coverage_matrix_text = (workspace / "outputs" / "coverage-matrix.md").read_text(encoding="utf-8").lower()
+        self.assertIn("slide references:", coverage_matrix_text)
+        self.assertNotIn("pending copilot drafting", coverage_matrix_text)
+        self.assertRegex(coverage_matrix_text, r"\| (covered|partial|not covered|assumption-based) \|")
+
         visual_plan_text = (workspace / "outputs" / "visual-plan.md").read_text(encoding="utf-8").lower()
+        self.assertIn("diagram spec source", visual_plan_text)
         self.assertIn("plain text labels only", visual_plan_text)
         self.assertIn("more than one diagram family", visual_plan_text)
-        self.assertIn("grow the diagram set", visual_plan_text)
 
         self.assertEqual(visual_result.phase, "phase_5_visuals_and_diagrams")
         final_status = json.loads(final_result.workflow_status_path.read_text(encoding="utf-8"))
         self.assertEqual(final_status["current_phase"], "phase_6_red_team_and_revision")
         self.assertEqual(final_status["current_agent"], "Ledger + Anvil + Beacon")
+
+    def test_later_phases_consume_approved_architecture_model(self) -> None:
+        temp_dir, workspace = self.prepare_phase_one_workspace()
+        self.addCleanup(temp_dir.cleanup)
+        approve_current_phase(workspace)
+        run_phase(workspace, "phase_2_requirement_framing")
+
+        architecture_model_path = workspace / "outputs" / "architecture-model.json"
+        architecture_model = json.loads(architecture_model_path.read_text(encoding="utf-8"))
+        architecture_model["systems"].append({"name": "WMS", "kind": "external", "reason": "Approved operator change"})
+        architecture_model["integrations"].append(
+            {
+                "name": "Warehouse synchronization",
+                "source": "Solution Platform",
+                "target": "WMS",
+                "method": "APIs",
+                "reason": "Approved operator change",
+            }
+        )
+        architecture_model_path.write_text(json.dumps(architecture_model, indent=2), encoding="utf-8")
+
+        approve_current_phase(workspace)
+        run_phase(workspace, "phase_3_assumptions")
+        approve_current_phase(workspace)
+        run_phase(workspace, "phase_4_storyboard_and_slides")
+        approve_current_phase(workspace)
+        run_phase(workspace, "phase_5_visuals_and_diagrams")
+
+        diagram_specs_text = (workspace / "outputs" / "diagrams" / "diagram-specs.json").read_text(encoding="utf-8")
+        self.assertIn("WMS", diagram_specs_text)
+
+    def test_phase_six_rewrites_weak_slide_pack_and_refreshes_coverage(self) -> None:
+        temp_dir, workspace = self.prepare_phase_one_workspace()
+        self.addCleanup(temp_dir.cleanup)
+
+        approve_current_phase(workspace)
+        run_phase(workspace, "phase_2_requirement_framing")
+        approve_current_phase(workspace)
+        run_phase(workspace, "phase_3_assumptions")
+        approve_current_phase(workspace)
+        run_phase(workspace, "phase_4_storyboard_and_slides")
+        approve_current_phase(workspace)
+        run_phase(workspace, "phase_5_visuals_and_diagrams")
+
+        weak_slide_pack = workspace / "outputs" / "slide-pack.md"
+        weak_slide_pack.write_text("We will leverage best practices.\n", encoding="utf-8")
+
+        approve_current_phase(workspace)
+        run_phase(workspace, "phase_6_red_team_and_revision")
+
+        final_slide_pack = weak_slide_pack.read_text(encoding="utf-8")
+        self.assertNotIn("We will leverage best practices.", final_slide_pack)
+        self.assertIn("RFP response intent:", final_slide_pack)
+        findings_text = (workspace / "outputs" / "review" / "red-team-findings.md").read_text(encoding="utf-8").lower()
+        self.assertIn("rewrite actions applied", findings_text)
+        coverage_text = (workspace / "outputs" / "coverage-matrix.md").read_text(encoding="utf-8").lower()
+        self.assertIn("slide references:", coverage_text)
+
+    def test_phase_six_preserves_intentional_editor_slide_edits_when_rewrite_is_not_needed(self) -> None:
+        temp_dir, workspace = self.prepare_phase_one_workspace()
+        self.addCleanup(temp_dir.cleanup)
+
+        approve_current_phase(workspace)
+        run_phase(workspace, "phase_2_requirement_framing")
+        approve_current_phase(workspace)
+        run_phase(workspace, "phase_3_assumptions")
+        approve_current_phase(workspace)
+        run_phase(workspace, "phase_4_storyboard_and_slides")
+        approve_current_phase(workspace)
+        run_phase(workspace, "phase_5_visuals_and_diagrams")
+
+        slide_pack_path = workspace / "outputs" / "slide-pack.md"
+        custom_slide = """
+## Slide 99: Custom Delivery Deep Dive
+Subtitle: Preserved editor-authored content
+RFP response intent: Keep an operator-authored slide that adds valid detail without breaking traceability.
+Linked requirement IDs: REQ-004
+Recommended visual: None
+
+Content:
+Delivery will sequence the implementation workstream around approval gates, environment readiness, and integration proving so the response remains realistic.
+""".strip()
+        slide_pack_path.write_text(slide_pack_path.read_text(encoding="utf-8") + "\n\n" + custom_slide + "\n", encoding="utf-8")
+
+        approve_current_phase(workspace)
+        run_phase(workspace, "phase_6_red_team_and_revision")
+
+        final_slide_pack = slide_pack_path.read_text(encoding="utf-8")
+        self.assertIn("## Slide 99: Custom Delivery Deep Dive", final_slide_pack)
+        self.assertIn("Preserved editor-authored content", final_slide_pack)
+
+    def test_phase_six_removes_stale_diagram_files_when_spec_set_shrinks(self) -> None:
+        temp_dir, workspace = self.prepare_phase_one_workspace()
+        self.addCleanup(temp_dir.cleanup)
+
+        approve_current_phase(workspace)
+        run_phase(workspace, "phase_2_requirement_framing")
+        approve_current_phase(workspace)
+        run_phase(workspace, "phase_3_assumptions")
+        approve_current_phase(workspace)
+        run_phase(workspace, "phase_4_storyboard_and_slides")
+        approve_current_phase(workspace)
+        run_phase(workspace, "phase_5_visuals_and_diagrams")
+
+        diagrams_dir = workspace / "outputs" / "diagrams"
+        initial_diagrams = sorted(path.name for path in diagrams_dir.glob("*.md"))
+        self.assertGreaterEqual(len(initial_diagrams), 4)
+
+        architecture_model_path = workspace / "outputs" / "architecture-model.json"
+        architecture_model = json.loads(architecture_model_path.read_text(encoding="utf-8"))
+        architecture_model["integrations"] = []
+        architecture_model["environments"] = []
+        architecture_model["controls"] = []
+        architecture_model["dependencies"] = []
+        architecture_model_path.write_text(json.dumps(architecture_model, indent=2), encoding="utf-8")
+
+        approve_current_phase(workspace)
+        run_phase(workspace, "phase_6_red_team_and_revision")
+
+        final_diagrams = sorted(path.name for path in diagrams_dir.glob("*.md"))
+        self.assertEqual(final_diagrams, ["01-target-state-architecture.md"])
 
     def test_reanalyze_clears_stale_later_phase_artifacts(self) -> None:
         temp_dir, workspace = self.prepare_phase_one_workspace()

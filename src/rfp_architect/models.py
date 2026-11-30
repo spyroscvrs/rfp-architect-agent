@@ -188,13 +188,16 @@ class RedFlag:
 class AnalysisResult:
     workspace: Path
     requirements_path: Path
+    architecture_model_path: Path
     assumptions_path: Path
     slide_pack_path: Path
     visual_plan_path: Path
     traceability_path: Path
     coverage_matrix_path: Path
+    diagram_specs_path: Path
     specialist_sequence_path: Path
     red_flags_path: Path
+    red_team_findings_path: Path
     workflow_status_path: Path
     copilot_runbook_path: Path
     extraction_review_path: Path
@@ -218,18 +221,21 @@ PHASE_SEQUENCE = [
 
 PHASE_METADATA = {
     "phase_1_workspace_and_extraction_review": {"agent": "Atlas", "role": "Workflow Conductor", "created_attrs": ["extraction_review_path", "red_flags_path", "specialist_sequence_path", "workflow_status_path", "copilot_runbook_path"]},
-    "phase_2_requirement_framing": {"agent": "Scribe + Signal", "role": "Requirements and Implied Requirements", "created_attrs": ["requirements_path", "traceability_path"]},
+    "phase_2_requirement_framing": {"agent": "Scribe + Signal", "role": "Requirements and Implied Requirements", "created_attrs": ["requirements_path", "traceability_path", "architecture_model_path"]},
     "phase_3_assumptions": {"agent": "Shield", "role": "Assumptions Guardian", "created_attrs": ["assumptions_path"]},
     "phase_4_storyboard_and_slides": {"agent": "Arc + Forge", "role": "Storyboard and Slide Strategy", "created_attrs": ["slide_pack_path"]},
-    "phase_5_visuals_and_diagrams": {"agent": "Lens + Vector", "role": "Visual Strategy and Diagram Generation", "created_attrs": ["visual_plan_path"]},
-    "phase_6_red_team_and_revision": {"agent": "Ledger + Anvil + Beacon", "role": "Coverage, Red Team, and Final Audit", "created_attrs": ["coverage_matrix_path"]},
+    "phase_5_visuals_and_diagrams": {"agent": "Lens + Vector", "role": "Visual Strategy and Diagram Generation", "created_attrs": ["visual_plan_path", "diagram_specs_path"]},
+    "phase_6_red_team_and_revision": {"agent": "Ledger + Anvil + Beacon", "role": "Coverage, Red Team, and Final Audit", "created_attrs": ["coverage_matrix_path", "red_team_findings_path", "slide_pack_path", "visual_plan_path", "diagram_specs_path"]},
 }
 
 LATER_PHASE_OUTPUT_ATTRS = [
     "requirements_path",
     "traceability_path",
+    "architecture_model_path",
     "assumptions_path",
     "slide_pack_path",
     "visual_plan_path",
     "coverage_matrix_path",
+    "diagram_specs_path",
+    "red_team_findings_path",
 ]
