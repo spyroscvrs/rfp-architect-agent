@@ -20,6 +20,7 @@ TEXT_SUFFIXES = {
     ".yml",
     ".html",
     ".htm",
+    ".vtt",
 }
 MARKITDOWN_SUFFIXES = {
     ".pdf",
@@ -27,21 +28,15 @@ MARKITDOWN_SUFFIXES = {
     ".doc",
     ".pptx",
     ".ppt",
-    ".odt",
-    ".odp",
     ".xlsx",
     ".xls",
-    ".ods",
     ".png",
     ".jpg",
     ".jpeg",
-    ".tiff",
-    ".bmp",
-    ".webp",
     ".epub",
-    ".eml",
     ".msg",
-    ".vtt",
+    ".xml",
+    ".zip",
 }
 REQUIREMENT_PATTERNS = [
     r"\bmust\b",
@@ -237,8 +232,11 @@ class MarkItDownExtractor:
                 return None
             document_json = {
                 "backend": "markitdown",
+                "conversion_api": "convert_local",
+                "plugins_enabled": False,
                 "title": str(getattr(result, "title", "") or "").strip(),
                 "source_path": str(path),
+                "markdown_char_count": len(markdown),
                 "text_preview": markdown[:1000],
             }
             return {
@@ -867,12 +865,35 @@ def apply_ambiguity_slide_guardrails(
     return renumber_slides(filtered)
 
 
+def path_resolves_within(root: Path, candidate: Path) -> bool:
+    try:
+        candidate.resolve().relative_to(root.resolve())
+        return True
+    except ValueError:
+        return False
+
+
 def load_documents(raw_dir: Path) -> list[DocumentRecord]:
     extractor = MarkItDownExtractor()
     documents: list[DocumentRecord] = []
+    resolved_raw_dir = raw_dir.resolve()
 
     for path in sorted(raw_dir.rglob("*")):
         if not path.is_file():
+            continue
+        if not path_resolves_within(resolved_raw_dir, path):
+            documents.append(
+                DocumentRecord(
+                    path=str(path),
+                    suffix=path.suffix.lower(),
+                    status="placeholder",
+                    content=(
+                        f"File {path.name} resolves outside inputs/raw and was skipped for safety. "
+                        "Copy the file into the workspace or add a reviewed sidecar text file inside inputs/raw before analysis."
+                    ),
+                    extraction_method="path-guard",
+                )
+            )
             continue
         if is_sidecar_file(path):
             continue

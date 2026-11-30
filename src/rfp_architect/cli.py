@@ -36,6 +36,7 @@ def doctor_payload() -> dict[str, object]:
         "native_text_suffixes": sorted(TEXT_SUFFIXES),
         "markitdown_supported_suffixes": sorted(MARKITDOWN_SUFFIXES),
         "extraction_support_modes": [
+            "markitdown-local",
             "sidecar-text",
             "native-text",
             "placeholder-transparent",

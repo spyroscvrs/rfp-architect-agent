@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import tempfile
 import unittest
@@ -322,9 +323,12 @@ class PipelineTests(unittest.TestCase):
         self.assertIn("markitdown_available", payload)
         self.assertIn("ai_command_configured", payload)
         self.assertIn("agentic_runtime_ready", payload)
+        self.assertIn("markitdown-local", payload["extraction_support_modes"])
         self.assertIn("native-text", payload["extraction_support_modes"])
         self.assertIn("sidecar-text", payload["extraction_support_modes"])
-        self.assertTrue({".pdf", ".docx", ".xlsx", ".pptx", ".jpg", ".png", ".epub", ".eml", ".msg", ".vtt"}.issubset(set(payload["markitdown_supported_suffixes"])))
+        self.assertTrue({".pdf", ".docx", ".xlsx", ".pptx", ".jpg", ".png", ".epub", ".msg", ".xml", ".zip"}.issubset(set(payload["markitdown_supported_suffixes"])))
+        self.assertNotIn(".eml", payload["markitdown_supported_suffixes"])
+        self.assertNotIn(".odt", payload["markitdown_supported_suffixes"])
 
     def test_init_workspace_creates_structure(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -421,7 +425,13 @@ class PipelineTests(unittest.TestCase):
                     "rfp_architect.pipeline.MarkItDownExtractor.extract",
                     return_value={
                         "markdown": "# Requirements\nThe vendor must provide an integration landscape.",
-                        "document_json": {"backend": "markitdown", "title": "Requirements", "text_preview": "The vendor must provide an integration landscape."},
+                        "document_json": {
+                            "backend": "markitdown",
+                            "title": "Requirements",
+                            "text_preview": "The vendor must provide an integration landscape.",
+                            "conversion_api": "convert_local",
+                            "markdown_char_count": 64,
+                        },
                     },
                 ):
                     analyze_with_fake_ai(workspace, title="MarkItDown Test")
@@ -438,6 +448,27 @@ class PipelineTests(unittest.TestCase):
             structured_text = Path(structured_artifact_path).read_text(encoding="utf-8").lower()
             self.assertIn("markitdown", structured_text)
             self.assertIn("text_preview", structured_text)
+            self.assertIn("convert_local", structured_text)
+            self.assertIn("markdown_char_count", structured_text)
+
+    @unittest.skipUnless(hasattr(os, "symlink"), "symlinks are not available on this platform")
+    def test_analyze_blocks_files_resolving_outside_raw_root(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            workspace = Path(tmp) / "client-rfp"
+            init_workspace(workspace)
+            outside_file = Path(tmp) / "outside.pdf"
+            outside_file.write_bytes(b"%PDF-1.4 outside")
+            symlink_path = workspace / "inputs" / "raw" / "outside-link.pdf"
+            symlink_path.symlink_to(outside_file)
+
+            result, _ = analyze_with_fake_ai(workspace, title="Path Guard Test")
+
+            extracted = json.loads((workspace / "working" / "extracted" / "documents.json").read_text(encoding="utf-8"))
+            self.assertEqual(extracted[0]["extraction_method"], "path-guard")
+            self.assertIn("outside inputs/raw", extracted[0]["content"].lower())
+
+            red_flags_text = result.red_flags_path.read_text(encoding="utf-8").lower()
+            self.assertIn("markitdown extraction gap", red_flags_text)
 
     def test_analyze_adds_security_slide(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -1,37 +1,65 @@
 # RFP Architect
 
-RFP Architect is a local, evidence-first, agentic toolkit for turning client RFP packs into proposal-ready response artifacts.
+> Local, evidence-first, agentic RFP response generation.
 
-It is not a deterministic deck generator.
+RFP Architect turns a client RFP workspace into proposal-ready response artifacts without pretending a deterministic rules engine is an AI solution.
 
-## Why it exists
+It keeps the plumbing deterministic and the proposal thinking agentic.
 
-The toolkit keeps only the safe plumbing deterministic:
-- document ingestion and extraction
-- traceability artifacts
-- workspace persistence
-- output validation and safety checks
+## What it is
 
-Everything that shapes the proposal response is agent-driven:
-- requirement interpretation
-- implied requirement detection
-- assumptions generation
-- response storyline
-- slide drafting
-- visual strategy
-- diagram generation
-- red-team critique
-- revision loops
+RFP Architect is a local toolkit for:
+- extracting evidence from client documents
+- identifying explicit and implied requirements
+- generating protective assumptions
+- drafting response-ready slide content
+- choosing visuals and generating diagram artifacts
+- red-teaming the response before human review
 
-## At a glance
+## What it is not
 
-| Area | What it does |
-|---|---|
-| Extraction | Converts client files into Markdown evidence artifacts |
-| Reasoning | Runs a specialist AI review chain |
-| Outputs | Produces requirements, assumptions, slides, visuals, coverage, and review artifacts |
-| Format | Markdown-first, including diagrams |
-| Runtime model | Local toolkit + external AI command bridge |
+It is not:
+- a deterministic deck templater
+- a hidden fallback chain that silently writes generic slides when AI is unavailable
+- a cloud ingestion service
+- a web fetcher built on top of MarkItDown
+
+## Operating model
+
+| Layer | What stays deterministic | What stays agentic |
+|---|---|---|
+| Ingestion | workspace scan, file routing, artifact persistence, validation | none |
+| Evidence prep | text normalization, traceability persistence | none |
+| Proposal shaping | none | requirements, implied requirements, assumptions, storyline, slides, visuals, diagrams |
+| Review | artifact rendering, run logging | critique, revision pressure, readiness judgment |
+
+## End-to-end flow
+
+```mermaid
+flowchart TD
+    A[inputs/raw] --> B[Extraction router]
+    B --> C[Native text path]
+    B --> D[Sidecar text path]
+    B --> E[MarkItDown local conversion]
+    C --> F[working/extracted]
+    D --> F
+    E --> F
+    F --> G[Specialist review loop]
+    G --> H[Requirements]
+    G --> I[Assumptions]
+    G --> J[Slide pack]
+    G --> K[Visual plan]
+    G --> L[Diagrams]
+    G --> M[Coverage + red flags + run log]
+```
+
+## Why teams use it
+
+- One repo, one workflow, one workspace model
+- Markdown-first outputs, including diagrams
+- No deterministic drafting fallback when the AI bridge is missing
+- Reviewable intermediate artifacts under `working/` and `outputs/`
+- Safer local-only document routing for MarkItDown-backed extraction
 
 ## Quick start
 
@@ -43,23 +71,9 @@ Everything that shapes the proposal response is agent-driven:
 6. Put client files into `inputs/raw`.
 7. Run `analyze`.
 
-## Required runtime
-
-Every workstation needs:
-- Python 3.10+
-- `python` or `py` on PATH
-- this repo installed into a virtual environment; the repo pulls `markitdown[all]`
-- an AI command bridge that reads JSON on stdin and returns JSON on stdout
-
-RFP Architect will not run proposal analysis without the AI command bridge.
-
-Configure the bridge with either:
-- environment variable: `RFP_ARCHITECT_LLM_COMMAND`
-- CLI override: `--ai-command "<command>"`
-
 ## 5-minute setup
 
-macOS/Linux:
+### macOS / Linux
 
 ```bash
 python3 -m venv .venv
@@ -69,7 +83,7 @@ export PYTHONPATH="$PWD/src"
 python3 -m rfp_architect doctor
 ```
 
-Windows PowerShell:
+### Windows PowerShell
 
 ```powershell
 py -3 -m venv .venv
@@ -79,9 +93,28 @@ $env:PYTHONPATH="$PWD\src"
 py -3 -m rfp_architect doctor
 ```
 
+## Runtime requirements
+
+Every workstation needs:
+- Python 3.10+
+- `python` or `py` on PATH
+- this repo installed into a virtual environment
+- an AI command bridge that reads JSON from stdin and returns JSON to stdout
+
+The repo currently depends on `markitdown[all]` for the simplest teammate setup.
+
+Important: the runtime does not use MarkItDown broadly just because the package is installed broadly.
+The toolkit still uses only the narrow local-file conversion path in code.
+
+RFP Architect will not run proposal analysis without the AI bridge.
+
+Configure the bridge with either:
+- `RFP_ARCHITECT_LLM_COMMAND`
+- `--ai-command "<command>"`
+
 ## Core workflow
 
-macOS/Linux:
+### macOS / Linux
 
 ```bash
 export PYTHONPATH="$PWD/src"
@@ -90,7 +123,7 @@ python3 -m rfp_architect init-workspace ./workspaces/acme-rfp
 python3 -m rfp_architect analyze ./workspaces/acme-rfp --title "Acme RFP" --ai-command "python3 ./scripts/my-llm-bridge.py"
 ```
 
-Windows PowerShell:
+### Windows PowerShell
 
 ```powershell
 $env:PYTHONPATH="$PWD\src"
@@ -98,27 +131,6 @@ py -3 -m rfp_architect doctor
 py -3 -m rfp_architect init-workspace .\workspaces\acme-rfp
 py -3 -m rfp_architect analyze .\workspaces\acme-rfp --title "Acme RFP" --ai-command "py -3 .\scripts\my-llm-bridge.py"
 ```
-
-## AI bridge contract
-
-The bridge command must:
-- read one JSON object from stdin
-- return one JSON object to stdout
-- preserve exact JSON structure
-- implement the specialist tasks requested in the payload
-
-Current specialist task names:
-- `workflow_conductor`
-- `requirements_analyst`
-- `implied_requirements_analyst`
-- `assumptions_guardian`
-- `storyboard_architect`
-- `slide_strategist`
-- `visual_strategist`
-- `diagram_architect`
-- `coverage_mapper`
-- `response_red_team`
-- `red_flag_auditor`
 
 ## Workspace layout
 
@@ -146,75 +158,149 @@ Optional analyst notes go in:
 
 `doctor` reports whether the workstation is ready for agentic analysis.
 
-The run is ready only when both are true:
+A workstation is ready only when both are true:
 - MarkItDown extraction is available
 - the AI command bridge is configured
 
-## How MarkItDown is used here
+## How file handling works
 
-RFP Architect uses MarkItDown for local file conversion only.
+RFP Architect follows MarkItDown's documented guidance to use the narrowest conversion API needed and to treat file access as privileged I/O.
 
-This repo intentionally follows MarkItDown's safer usage guidance:
-- use the narrow local-file conversion path
-- do not use the broad permissive `convert()` entrypoint
-- do not use URL-based conversion in the extractor path
-- keep plugins disabled
+That is why the repo does all of the following:
+- uses `convert_local(...)`, not the broad `convert(...)` entrypoint
+- keeps MarkItDown plugins disabled
+- stays local-file only in the extractor path
+- blocks files that resolve outside `inputs/raw`
+- prefers reviewed sidecar text over risky guesswork when a file still fails
 
-Current extractor behavior:
-- native text files bypass MarkItDown and are read directly
-- local binary and office files are passed through MarkItDown's local-file API
-- if a file still fails, use a sidecar text file such as `file.pdf.txt` or `file.pdf.md`
+### File routing order
 
-What this means in practice:
-- the repo is local-file oriented
-- it does not treat MarkItDown as a web fetcher
-- it does not rely on plugin-based extraction behavior
-- it stays predictable across teammate machines
+| Priority | Route | When it is used |
+|---|---|---|
+| 1 | Native text | For plain text-like files the repo already handles directly |
+| 2 | Sidecar text | When `file.ext.txt` or `file.ext.md` exists next to a routed file |
+| 3 | MarkItDown local conversion | For supported local binary/Office/document inputs |
+| 4 | Placeholder + blocking red flag | When none of the above can safely produce evidence |
 
-## Supported inputs
+### Native text route
 
-| Mode | Formats |
-|---|---|
-| Native text | `txt`, `md`, `csv`, `json`, `yaml`, `html` |
-| MarkItDown-routed | `pdf`, `docx`, `doc`, `pptx`, `ppt`, `xlsx`, `xls`, `odt`, `odp`, `ods`, `png`, `jpg`, `jpeg`, `tiff`, `bmp`, `webp`, `epub`, `eml`, `msg`, `vtt` |
+These bypass MarkItDown and are read directly:
+- `txt`
+- `md`
+- `csv`
+- `json`
+- `yaml`
+- `yml`
+- `html`
+- `htm`
+- `vtt`
 
-Notes:
-- this toolkit uses MarkItDown as a local Markdown extractor, not as a URL fetcher
-- image captioning or other cloud-backed MarkItDown features are not part of the default repo workflow
-- output quality for complex scans or image-heavy PDFs depends on what MarkItDown can recover locally; use sidecar text when needed
+### MarkItDown-routed local files
 
-## Review chain
+These are routed through MarkItDown's local conversion path:
+- `pdf`
+- `docx`
+- `doc`
+- `pptx`
+- `ppt`
+- `xlsx`
+- `xls`
+- `png`
+- `jpg`
+- `jpeg`
+- `epub`
+- `msg`
+- `xml`
+- `zip`
 
-RFP Architect runs this specialist chain:
+### Sidecar fallback
 
-1. Workflow Conductor
-2. Requirements Analyst
-3. Implied Requirements Analyst
-4. Assumptions Guardian
-5. Storyboard Architect
-6. Slide Strategist
-7. Visual Strategist
-8. Diagram Architect
-9. Coverage Mapper
-10. Response Red Team
-11. Red-Flag Auditor
-12. Workflow Conductor final gate
+If a local file still fails to convert cleanly, add one of these next to it:
+- `file.ext.txt`
+- `file.ext.md`
 
-If red-team review finds weak response shaping, the slide, visual, diagram, and coverage steps are rerun as a revision loop.
+The sidecar is treated as the reviewed fallback evidence source for that file.
+
+### Safety rule
+
+If a file inside `inputs/raw` is a symlink that resolves outside the workspace raw folder, the repo skips it and records a blocking extraction gap.
+
+## MarkItDown usage notes
+
+This repo uses MarkItDown as a local Markdown converter, not as a product surface.
+
+What the repo uses:
+- local conversion
+- Markdown output
+- lightweight title/preview metadata
+
+What the repo intentionally does not use in the default extraction path:
+- URL conversion
+- plugin-driven behavior
+- cloud analyzers
+- web fetching
+- image captioning workflows
+- audio transcription workflows
+
+This keeps teammate behavior more predictable and aligns with the repo's security posture.
+
+## AI bridge contract
+
+The bridge command must:
+- read one JSON object from stdin
+- return one JSON object to stdout
+- preserve exact JSON structure
+- implement the specialist tasks requested in the payload
+
+Current specialist task names:
+- `workflow_conductor`
+- `requirements_analyst`
+- `implied_requirements_analyst`
+- `assumptions_guardian`
+- `storyboard_architect`
+- `slide_strategist`
+- `visual_strategist`
+- `diagram_architect`
+- `coverage_mapper`
+- `response_red_team`
+- `red_flag_auditor`
+
+## Specialist chain
+
+| Step | Specialist | Purpose |
+|---|---|---|
+| 1 | Workflow Conductor | gates the run and final readiness |
+| 2 | Requirements Analyst | extracts explicit asks only |
+| 3 | Implied Requirements Analyst | surfaces hidden asks and response implications |
+| 4 | Assumptions Guardian | generates protective assumptions |
+| 5 | Storyboard Architect | shapes the proposal narrative |
+| 6 | Slide Strategist | drafts response-ready slide content |
+| 7 | Visual Strategist | chooses the visual portfolio |
+| 8 | Diagram Architect | generates markdown diagram artifacts |
+| 9 | Coverage Mapper | checks requirement-to-response coverage |
+| 10 | Response Red Team | critiques weak or generic response behavior |
+| 11 | Red-Flag Auditor | labels blockers vs warnings |
+| 12 | Workflow Conductor | performs the final gate |
+
+If red-team review finds weak response shaping, the slide, visual, diagram, and coverage stages are rerun as a revision bundle.
 
 ## Outputs
 
 ### Extraction artifacts
-- `working/extracted/documents.json`
-- `working/extracted/*.md`
-- `working/extracted/*.json`
 
-For MarkItDown-extracted files:
-- the `.md` artifact is the main evidence file used by the agent flow
-- the `.json` artifact is lightweight metadata from this toolkit, not a full document-layout model
-- expect fields such as backend, title, source path, and a text preview
+| Artifact | Purpose |
+|---|---|
+| `working/extracted/documents.json` | machine-readable extraction manifest |
+| `working/extracted/*.md` | primary evidence artifacts consumed by the agent loop |
+| `working/extracted/*.json` | lightweight extraction metadata for routed files |
+
+For MarkItDown-routed files:
+- the `.md` file is the main evidence artifact
+- the `.json` file is lightweight metadata from this toolkit, not a full layout/document model
+- current metadata includes items such as backend, title, source path, preview, conversion API, and markdown character count
 
 ### Proposal artifacts
+
 - `outputs/requirements.md`
 - `outputs/assumptions.md`
 - `outputs/slide-pack.md`
@@ -222,6 +308,7 @@ For MarkItDown-extracted files:
 - `outputs/traceability.json`
 
 ### Review artifacts
+
 - `outputs/coverage-matrix.md`
 - `outputs/review/specialist-pass-sequence.md`
 - `outputs/review/red-flags.md`
@@ -232,7 +319,7 @@ For MarkItDown-extracted files:
 
 Diagram generation is agentic, not template-bound.
 
-The visual layer may choose from multiple diagram families depending on the client need, including:
+The system may choose from multiple diagram families depending on the need, including:
 - target architecture diagram
 - integration diagram
 - capability map
@@ -264,8 +351,13 @@ Use this as the first instruction in VS Code:
 - reinstall the repo with `python -m pip install -e .`
 - rerun `doctor`
 
-### If one binary file still fails
+### If one routed file still fails
 - add `file.ext.txt` or `file.ext.md` next to the source file
+- rerun `analyze`
+
+### If a file is blocked by the path guard
+- copy the actual file into `inputs/raw`
+- or place a reviewed sidecar text artifact inside `inputs/raw`
 - rerun `analyze`
 
 ### If the AI bridge is missing
