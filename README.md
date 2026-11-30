@@ -102,18 +102,28 @@ py -3 -m rfp_architect doctor
 
 `doctor` checks local toolkit readiness, not model-provider readiness.
 
-Today it checks whether MarkItDown is available in the repo environment.
+It also creates the workspace folder when you pass a workspace path.
+That is the only point in the workflow where the repo should create the workspace.
+
+Today `doctor` does two things:
+- checks whether MarkItDown is available in the repo environment
+- creates or verifies the workspace when you run `doctor <workspace>`
 
 If `doctor` is good, the next step is not provider setup.
 The next step is to open VS Code and use GitHub Copilot with the repo.
 
 ## Team workflow
 
-### Step 1: initialize a workspace
+### Step 1: run doctor and create the workspace
 
 ```bash
-python3 -m rfp_architect init-workspace ./workspaces/acme-rfp
+python3 -m rfp_architect doctor ./workspaces/acme-rfp
 ```
+
+Important:
+- `doctor <workspace>` creates the workspace folder structure
+- `analyze` does not create the workspace
+- do not rely on `init-workspace`; it is deprecated
 
 ### Step 2: place client files here
 
@@ -164,30 +174,34 @@ If a teammate opens the repo for the first time, use this exact sequence in GitH
 Use this to get oriented:
 
 ```text
-Run doctor for this repo and tell me if the local toolkit is ready. Then explain where I should put the client files.
+Run doctor for the workspace path `./workspaces/<client>` and tell me if the local toolkit is ready. Create the workspace if it does not exist yet, then explain where I should put the client files.
 ```
 
 Expected outcome:
 - Copilot runs `doctor`
 - confirms whether MarkItDown is available
+- doctor creates the workspace
 - points you to `workspaces/<client>/inputs/raw/`
 - stop after this phase
 - wait for user confirmation before going further
 
 Files that should exist or be checked after this phase:
-- none yet, unless you already created the workspace manually
+- `workspaces/<client>/inputs/raw/`
+- `workspaces/<client>/inputs/notes/`
+- `workspaces/<client>/working/extracted/`
+- `workspaces/<client>/outputs/review/`
+- `workspaces/<client>/config/project.yaml`
 
 ### Second message
 
-After creating or choosing a workspace and adding the client files:
+After `doctor <workspace>` has already created the workspace and you have added the client files:
 
 ```text
-Initialize the workspace if needed, then run analyze for this workspace and show me the outputs that were created.
+Run analyze for this workspace and show me the outputs that were created. Do not create the workspace in this step.
 ```
 
 Expected outcome:
-- Copilot runs `init-workspace` if needed
-- runs `analyze`
+- Copilot runs `analyze`
 - shows the generated files under `working/extracted/` and `outputs/`
 - stop after this phase
 - wait for user confirmation before going further
@@ -209,6 +223,7 @@ Files that should now exist after this phase:
 Important:
 - these are starter artifacts and scaffolds, not a finished proposal response
 - do not continue drafting in the same prompt
+- analyze does not create the workspace; if the workspace is missing, go back and run `doctor <workspace>` first
 
 ### Third message
 
@@ -298,8 +313,8 @@ Files to improve in this phase:
 
 If you want the shortest possible version, the team can follow this pattern:
 
-1. `Run doctor and tell me where the files go.`
-2. `Initialize the workspace and run analyze.`
+1. `Run doctor <workspace>, create the workspace, and tell me where the files go.`
+2. `Run analyze for that workspace.`
 3. `Review extracted artifacts and summarize requirements and blockers.`
 4. `Draft the response pack using the specialist workflow.`
 5. `Draft the justified markdown diagrams.`
@@ -313,7 +328,7 @@ Segmentation rule:
 ## Phase-by-phase operating model
 
 Phase 1: Setup and extraction
-- create or confirm the workspace
+- run `doctor <workspace>` so it creates or confirms the workspace
 - place files under `inputs/raw/`
 - run `analyze`
 - stop

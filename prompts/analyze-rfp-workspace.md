@@ -3,10 +3,9 @@ Prompt: Analyze an RFP workspace
 Use the local toolkit in this repo together with GitHub Copilot in VS Code.
 
 Steps:
-1. Run the doctor command first so you know whether MarkItDown is available.
-2. If the workspace does not exist, initialize it.
-3. Confirm the user has placed the client files into <workspace>/inputs/raw.
-4. Run analyze to prepare the drafting workspace.
+1. Run the doctor command first with the workspace path so you know whether MarkItDown is available and so the workspace is created there.
+2. Confirm the user has placed the client files into <workspace>/inputs/raw.
+3. Run analyze to prepare the drafting workspace. Do not create the workspace in this step.
 5. Read these outputs and summarize the preparation status for the user:
    - working/extracted/documents.json
    - working/extracted/*.md
@@ -26,7 +25,6 @@ Steps:
 
 Suggested commands:
 - export PYTHONPATH="$PWD/src"
-- python3 -m rfp_architect doctor
-- python3 -m rfp_architect init-workspace <workspace>
+- python3 -m rfp_architect doctor <workspace>
 - python3 -m rfp_architect analyze <workspace> --title "<title>"
 - Windows equivalent: use `py -3` and set `$env:PYTHONPATH="$PWD\src"`

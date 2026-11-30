@@ -24,16 +24,16 @@ Primary objectives
 Mandatory operating sequence
 
 1. Run the capability check first:
-   python -m rfp_architect doctor
+   python -m rfp_architect doctor <workspace>
 
-2. Initialize a workspace if needed:
-   python -m rfp_architect init-workspace <workspace>
+2. The doctor step is also where the workspace gets created.
 
 3. Ask the user to place files under:
    <workspace>/inputs/raw
 
 4. Run the workspace preparation step:
    python -m rfp_architect analyze <workspace> --title "<title>"
+   Do not create the workspace here; if it is missing, go back to the doctor step.
 
 5. Review these artifacts before drafting advice:
    - working/extracted/documents.json

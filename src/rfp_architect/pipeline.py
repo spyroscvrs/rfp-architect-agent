@@ -8,7 +8,7 @@ from html import unescape
 from pathlib import Path
 from typing import Iterable
 
-from .workspace import output_paths_for_workspace, init_workspace
+from .workspace import output_paths_for_workspace, workspace_is_initialized
 
 TEXT_SUFFIXES = {
     ".txt",
@@ -249,7 +249,9 @@ class MarkItDownExtractor:
 
 
 def analyze_workspace(workspace: Path, title: str | None = None) -> AnalysisResult:
-    workspace = init_workspace(Path(workspace))
+    workspace = Path(workspace)
+    if not workspace_is_initialized(workspace):
+        raise RuntimeError(f"Run doctor {workspace} before analyze so the workspace is created in the doctor phase.")
     extracted_dir = workspace / "working" / "extracted"
     diagrams_dir = workspace / "outputs" / "diagrams"
     diagrams_dir.mkdir(parents=True, exist_ok=True)

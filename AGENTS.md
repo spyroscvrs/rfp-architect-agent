@@ -31,23 +31,20 @@ Expected workflow
 
 1. Confirm the prerequisite is met: Python 3.10+ and MarkItDown are already installed in the repo environment.
 
-2. Run capability check first:
+2. Run capability check first and create the workspace in the same step:
    Set PYTHONPATH to the local src directory, then run:
-   - macOS/Linux: `python3 -m rfp_architect doctor`
-   - Windows: `py -3 -m rfp_architect doctor`
+   - macOS/Linux: `python3 -m rfp_architect doctor <workspace>`
+   - Windows: `py -3 -m rfp_architect doctor <workspace>`
 
-3. If needed, initialize a client workspace with:
-   - macOS/Linux: `python3 -m rfp_architect init-workspace <workspace>`
-   - Windows: `py -3 -m rfp_architect init-workspace <workspace>`
-
-4. Ask the user to place client files under:
+3. Ask the user to place client files under:
    <workspace>/inputs/raw
 
-5. Prepare the drafting workspace with:
+4. Prepare the drafting workspace with:
    - macOS/Linux: `python3 -m rfp_architect analyze <workspace> --title "<title>"`
    - Windows: `py -3 -m rfp_architect analyze <workspace> --title "<title>"`
+   - `analyze` must not create the workspace; if it is missing, go back and run `doctor <workspace>` first
 
-6. Review these outputs before drafting response content:
+5. Review these outputs before drafting response content:
    - working/extracted/documents.json
    - working/extracted/*.md
    - working/extracted/*.json
@@ -62,8 +59,8 @@ Expected workflow
    - outputs/review/copilot-runbook.md
    - outputs/traceability.json
 
-7. Use GitHub Copilot in VS Code to run the specialist workflow from those artifacts.
-8. Stop after each major phase and wait for user confirmation before proceeding.
+6. Use GitHub Copilot in VS Code to run the specialist workflow from those artifacts.
+7. Stop after each major phase and wait for user confirmation before proceeding.
 
 Behavior rules
 

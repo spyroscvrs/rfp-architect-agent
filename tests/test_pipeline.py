@@ -24,6 +24,18 @@ class PipelineTests(unittest.TestCase):
         self.assertNotIn("ai_command_configured", payload)
         self.assertNotIn("agentic_runtime_ready", payload)
 
+    def test_doctor_creates_workspace_structure(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            workspace = Path(tmp) / "doctor-created-rfp"
+
+            payload = doctor_payload(workspace)
+
+            self.assertTrue((workspace / "inputs" / "raw").is_dir())
+            self.assertTrue((workspace / "outputs" / "review").is_dir())
+            self.assertTrue((workspace / "config" / "project.yaml").exists())
+            self.assertEqual(payload["workspace"], str(workspace))
+            self.assertEqual(payload["workspace_status"], "created")
+
     def test_init_workspace_creates_structure(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             workspace = Path(tmp) / "client-rfp"
@@ -34,11 +46,15 @@ class PipelineTests(unittest.TestCase):
             self.assertTrue((workspace / "outputs" / "review").is_dir())
             self.assertTrue((workspace / "config" / "project.yaml").exists())
 
-    def test_analyze_creates_missing_workspace_and_outputs(self) -> None:
+    def test_analyze_requires_existing_workspace_and_outputs(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             workspace = Path(tmp) / "new-client-rfp"
+            with self.assertRaisesRegex(RuntimeError, "Run doctor .* before analyze"):
+                analyze_workspace(workspace, title="Sample Client RFP")
+
+            doctor_payload(workspace)
+
             raw_dir = workspace / "inputs" / "raw"
-            raw_dir.mkdir(parents=True, exist_ok=True)
             sample = raw_dir / "rfp.txt"
             sample.write_text(
                 """
@@ -235,6 +251,9 @@ class PipelineTests(unittest.TestCase):
         self.assertIn("second message", readme)
         self.assertIn("fifth message", readme)
         self.assertIn("sixth message", readme)
+        self.assertIn("doctor <workspace>", readme)
+        self.assertIn("doctor creates the workspace", readme)
+        self.assertIn("analyze does not create the workspace", readme)
         self.assertIn("stop after this phase", readme)
         self.assertIn("wait for user confirmation", readme)
         self.assertIn("bad opening prompts", readme)

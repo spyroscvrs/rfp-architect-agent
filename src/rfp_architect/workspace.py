@@ -51,6 +51,12 @@ def output_paths_for_workspace(workspace: Path) -> dict[str, Path]:
     return {item["attr"]: workspace / item["relative_path"] for item in ANALYSIS_OUTPUTS}
 
 
+def workspace_is_initialized(workspace: Path) -> bool:
+    workspace = Path(workspace)
+    required_paths = [workspace / relative for relative in WORKSPACE_DIRS]
+    return all(path.exists() for path in required_paths) and (workspace / "config" / "project.yaml").exists()
+
+
 def init_workspace(workspace: Path) -> Path:
     workspace = Path(workspace)
     for relative in WORKSPACE_DIRS:
