@@ -10,6 +10,8 @@ Tasks
 - Create or refine `outputs/slide-pack.md`.
 - Then switch to Forge / Slide Strategist for response-ready technical slide content.
 - Keep the deck architecture-led, integration-led, engineering-led, and proportionate to the RFP size.
+- Prefer consulting-firm response wording over default first-person language such as "we" unless the user explicitly asks for that tone.
+- Use bullets only where they improve scan value; keep prose where explanation is stronger.
 
 Response rules
 

@@ -42,6 +42,8 @@ RFP Architect gives the team a repeatable workflow for technical RFP responses:
 - creates later artifacts through runtime commands, not just hopeful prompting
 - keeps diagrams markdown-first with Mermaid fenced blocks
 - pushes technical, architecture-led proposal output instead of generic commercial filler
+- steers slide drafting toward consulting-firm response wording that explains how the requirement is addressed
+- prefers short prose where explanation is stronger, using bullets only where they improve scan value
 
 ## What makes it different
 
@@ -102,6 +104,15 @@ The runtime and instructions enforce:
 - no `<br>`
 - no inline HTML
 
+### 6. Slide wording is response-ready
+
+Phase 4 guidance is opinionated about proposal language.
+The slide-pack scaffold, specialist instructions, and prompt files now push for:
+- consulting-firm response wording instead of default first-person phrasing such as `we`, `our`, or `we'll`
+- wording that explains how the requirement or concern is addressed
+- short prose or speaker-ready text when explanation is stronger than bullets
+- bullets only where they improve scan value
+
 ## High-level architecture
 
 ```text
@@ -134,7 +145,7 @@ The runtime and instructions enforce:
 | Phase 1 | workspace prep and extraction review | `analyze <workspace>` | `outputs/review/*` |
 | Phase 2 | requirements and implied requirements | `run-phase <workspace> phase_2_requirement_framing` | `outputs/requirements.md`, `outputs/traceability.json` |
 | Phase 3 | protective assumptions | `run-phase <workspace> phase_3_assumptions` | `outputs/assumptions.md` |
-| Phase 4 | storyboard and slide pack | `run-phase <workspace> phase_4_storyboard_and_slides` | `outputs/slide-pack.md` |
+| Phase 4 | storyboard and slide pack with consulting-firm response wording guidance | `run-phase <workspace> phase_4_storyboard_and_slides` | `outputs/slide-pack.md` |
 | Phase 5 | visuals and diagrams | `run-phase <workspace> phase_5_visuals_and_diagrams` | `outputs/visual-plan.md`, `outputs/diagrams/*.md` |
 | Phase 6 | coverage, red-team, and final audit | `run-phase <workspace> phase_6_red_team_and_revision` | `outputs/coverage-matrix.md` |
 
@@ -340,7 +351,7 @@ Created only when their phase runs:
 - `outputs/requirements.md`
 - `outputs/traceability.json`
 - `outputs/assumptions.md`
-- `outputs/slide-pack.md`
+- `outputs/slide-pack.md` — includes explicit wording guidance for consulting-firm response language, restrained bullet use, and prose-first drafting when needed
 - `outputs/visual-plan.md`
 - `outputs/coverage-matrix.md`
 - `outputs/diagrams/*.md`

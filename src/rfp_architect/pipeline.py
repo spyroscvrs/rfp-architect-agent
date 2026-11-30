@@ -1,289 +1,41 @@
 from __future__ import annotations
 
-import csv
 import json
 import re
-from dataclasses import dataclass
-from html import unescape
 from pathlib import Path
 from typing import Iterable
 
-from .workspace import output_paths_for_workspace, workspace_is_initialized
-
-TEXT_SUFFIXES = {
-    ".txt",
-    ".md",
-    ".csv",
-    ".json",
-    ".yaml",
-    ".yml",
-    ".html",
-    ".htm",
-    ".vtt",
-}
-
-MARKITDOWN_SUFFIXES = {
-    ".pdf",
-    ".docx",
-    ".doc",
-    ".pptx",
-    ".ppt",
-    ".xlsx",
-    ".xls",
-    ".png",
-    ".jpg",
-    ".jpeg",
-    ".epub",
-    ".msg",
-    ".xml",
-    ".zip",
-}
-
-REQUIREMENT_PATTERNS = [
-    r"\bmust\b",
-    r"\bshall\b",
-    r"\brequired\b",
-    r"\brequire\b",
-    r"\bshould\b",
-    r"\bneed(?:s|ed)?\b",
-    r"\bexpects?\b",
-]
-
-NON_REQUIREMENT_HINTS = (
-    "response will be delivered",
-    "this proposal",
-    "our response",
+from .extraction import (
+    MarkItDownExtractor,
+    extract_requirements,
+    load_documents,
+    read_text_document,
+    write_extracted_artifacts,
 )
-
-PRIORITY_SIGNAL_PATTERNS = [
-    r"\bemphasis\b",
-    r"\bimportant\b",
-    r"\bcritical\b",
-    r"\bpriority\b",
-    r"\bkey focus\b",
-    r"\bfocus area\b",
-    r"\bstrategic objective\b",
-    r"\bevaluation criterion\b",
-]
-
-CATEGORY_DEFINITIONS = [
-    {
-        "name": "dependency",
-        "keywords": ("dependency map", "dependencies", "dependency", "sequencing", "workstream"),
-        "coverage_tokens": ("dependenc",),
-        "suggested_visual": "dependency map",
-        "starter_slide": "Dependencies and Sequencing",
-    },
-    {
-        "name": "delivery",
-        "keywords": ("roadmap", "phase", "delivery milestone", "timeline", "milestone"),
-        "coverage_tokens": ("roadmap", "delivery", "phase"),
-        "suggested_visual": "roadmap",
-        "starter_slide": "Delivery Roadmap",
-    },
-    {
-        "name": "integration",
-        "keywords": ("integration", "api", "interface", "erp", "crm", "integrate"),
-        "coverage_tokens": ("integration",),
-        "suggested_visual": "integration diagram",
-        "starter_slide": "Integration Approach",
-    },
-    {
-        "name": "security",
-        "keywords": ("security", "access control", "audit", "auditability", "identity", "compliance", "role-based"),
-        "coverage_tokens": ("security", "control"),
-        "suggested_visual": "heat map",
-        "starter_slide": "Security and Controls",
-    },
-    {
-        "name": "migration",
-        "keywords": ("migration", "cutover", "legacy", "current-state", "current state", "data migration"),
-        "coverage_tokens": ("migration", "cutover", "transition"),
-        "suggested_visual": "workflow diagram",
-        "starter_slide": "Migration and Transition",
-    },
-    {
-        "name": "architecture",
-        "keywords": (
-            "architecture",
-            "target-state",
-            "target state",
-            "landscape",
-            "resilience",
-            "high availability",
-            "scalability",
-            "future acquisition",
-            "future acquisitions",
-            "onboarding",
-            "24x7",
-        ),
-        "coverage_tokens": ("architecture", "landscape"),
-        "suggested_visual": "architecture diagram",
-        "starter_slide": "Proposed Solution Architecture",
-    },
-    {
-        "name": "governance",
-        "keywords": ("governance", "team", "collaboration", "decision-making", "operating model", "training", "support model"),
-        "coverage_tokens": ("governance", "operating model", "team"),
-        "suggested_visual": "operating model view",
-        "starter_slide": "Governance and Delivery Model",
-    },
-]
-
-
-@dataclass(slots=True)
-class DocumentRecord:
-    path: str
-    suffix: str
-    status: str
-    content: str
-    extraction_method: str
-    artifact_path: str | None = None
-    structured_artifact_path: str | None = None
-    structured_content: dict[str, object] | None = None
-
-    def public_dict(self) -> dict[str, object]:
-        return {
-            "path": self.path,
-            "suffix": self.suffix,
-            "status": self.status,
-            "content": self.content,
-            "extraction_method": self.extraction_method,
-            "artifact_path": self.artifact_path,
-            "structured_artifact_path": self.structured_artifact_path,
-        }
-
-
-@dataclass(slots=True)
-class Requirement:
-    req_id: str
-    kind: str
-    category: str
-    text: str
-    source_path: str
-    source_excerpt: str
-
-
-@dataclass(slots=True)
-class CoverageRow:
-    req_id: str
-    requirement: str
-    category: str
-    status: str
-    evidence: str
-
-
-@dataclass(slots=True)
-class SpecialistPass:
-    step: int
-    phase: str
-    agent: str
-    persona: str
-    purpose: str
-    artifacts_reviewed: list[str]
-    output_focus: str
-
-
-@dataclass(slots=True)
-class RedFlag:
-    severity: str
-    title: str
-    detail: str
-
-
-@dataclass(slots=True)
-class AnalysisResult:
-    workspace: Path
-    requirements_path: Path
-    assumptions_path: Path
-    slide_pack_path: Path
-    visual_plan_path: Path
-    traceability_path: Path
-    coverage_matrix_path: Path
-    specialist_sequence_path: Path
-    red_flags_path: Path
-    workflow_status_path: Path
-    copilot_runbook_path: Path
-    extraction_review_path: Path
-
-
-@dataclass(slots=True)
-class PhaseRunResult:
-    phase: str
-    created_paths: list[Path]
-    workflow_status_path: Path
-
-
-PHASE_SEQUENCE = [
-    "phase_1_workspace_and_extraction_review",
-    "phase_2_requirement_framing",
-    "phase_3_assumptions",
-    "phase_4_storyboard_and_slides",
-    "phase_5_visuals_and_diagrams",
-    "phase_6_red_team_and_revision",
-]
-
-PHASE_METADATA = {
-    "phase_1_workspace_and_extraction_review": {"agent": "Atlas", "role": "Workflow Conductor", "created_attrs": ["extraction_review_path", "red_flags_path", "specialist_sequence_path", "workflow_status_path", "copilot_runbook_path"]},
-    "phase_2_requirement_framing": {"agent": "Scribe + Signal", "role": "Requirements and Implied Requirements", "created_attrs": ["requirements_path", "traceability_path"]},
-    "phase_3_assumptions": {"agent": "Shield", "role": "Assumptions Guardian", "created_attrs": ["assumptions_path"]},
-    "phase_4_storyboard_and_slides": {"agent": "Arc + Forge", "role": "Storyboard and Slide Strategy", "created_attrs": ["slide_pack_path"]},
-    "phase_5_visuals_and_diagrams": {"agent": "Lens + Vector", "role": "Visual Strategy and Diagram Generation", "created_attrs": ["visual_plan_path"]},
-    "phase_6_red_team_and_revision": {"agent": "Ledger + Anvil + Beacon", "role": "Coverage, Red Team, and Final Audit", "created_attrs": ["coverage_matrix_path"]},
-}
-
-LATER_PHASE_OUTPUT_ATTRS = [
-    "requirements_path",
-    "traceability_path",
-    "assumptions_path",
-    "slide_pack_path",
-    "visual_plan_path",
-    "coverage_matrix_path",
-]
-
-
-class MarkItDownExtractor:
-    def __init__(self) -> None:
-        self._converter = None
-        try:
-            from markitdown import MarkItDown  # type: ignore
-        except Exception:
-            MarkItDown = None  # type: ignore
-
-        if MarkItDown is not None:
-            try:
-                self._converter = MarkItDown(enable_plugins=False)
-            except Exception:
-                self._converter = None
-
-    @property
-    def available(self) -> bool:
-        return self._converter is not None
-
-    def extract(self, path: Path) -> dict[str, object] | None:
-        if not self._converter:
-            return None
-        try:
-            result = self._converter.convert_local(path.resolve())
-            markdown = str(
-                getattr(result, "markdown", None)
-                or getattr(result, "text_content", None)
-                or ""
-            ).strip()
-            if not markdown:
-                return None
-            document_json = {
-                "backend": "markitdown",
-                "conversion_api": "convert_local",
-                "plugins_enabled": False,
-                "title": str(getattr(result, "title", "") or "").strip(),
-                "source_path": str(path),
-                "markdown_char_count": len(markdown),
-                "text_preview": markdown[:1000],
-            }
-            return {"markdown": markdown, "document_json": document_json}
-        except Exception:
-            return None
+from .models import (
+    AnalysisResult,
+    CATEGORY_DEFINITIONS,
+    CoverageRow,
+    DocumentRecord,
+    LATER_PHASE_OUTPUT_ATTRS,
+    MARKITDOWN_SUFFIXES,
+    PHASE_METADATA,
+    PHASE_SEQUENCE,
+    PhaseRunResult,
+    RedFlag,
+    Requirement,
+    SpecialistPass,
+    TEXT_SUFFIXES,
+)
+from .workflow import (
+    approve_current_phase,
+    load_workflow_status,
+    next_phase_after,
+    save_workflow_status,
+    workflow_next_steps,
+    workflow_status_path_for,
+)
+from .workspace import output_paths_for_workspace, workspace_is_initialized
 
 
 def analyze_workspace(workspace: Path, title: str | None = None) -> AnalysisResult:
@@ -361,7 +113,12 @@ def load_documents_from_manifest(workspace: Path) -> list[DocumentRecord]:
     manifest_path = workspace / "working" / "extracted" / "documents.json"
     if not manifest_path.exists():
         raise RuntimeError(f"Run analyze {workspace} first so extracted evidence exists before phase execution.")
-    payload = json.loads(manifest_path.read_text(encoding="utf-8"))
+    try:
+        payload = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(
+            f"Extracted document manifest is invalid JSON: {manifest_path}. Re-run analyze to rebuild it or restore a valid file."
+        ) from exc
     documents: list[DocumentRecord] = []
     for item in payload:
         documents.append(
@@ -402,69 +159,6 @@ def reset_later_phase_outputs(workspace: Path) -> None:
     if diagrams_dir.exists():
         for file_path in diagrams_dir.glob("*.md"):
             file_path.unlink()
-
-
-def workflow_status_path_for(workspace: Path) -> Path:
-    return output_paths_for_workspace(workspace)["workflow_status_path"]
-
-
-def load_workflow_status(workspace: Path) -> dict[str, object]:
-    status_path = workflow_status_path_for(workspace)
-    if not status_path.exists():
-        raise RuntimeError(f"Run analyze {workspace} first so workflow status exists.")
-    return json.loads(status_path.read_text(encoding="utf-8"))
-
-
-def save_workflow_status(workspace: Path, status: dict[str, object]) -> Path:
-    status_path = workflow_status_path_for(workspace)
-    status_path.write_text(json.dumps(status, indent=2), encoding="utf-8")
-    return status_path
-
-
-def next_phase_after(phase: str) -> str | None:
-    try:
-        index = PHASE_SEQUENCE.index(phase)
-    except ValueError as exc:
-        raise RuntimeError(f"Unknown phase: {phase}") from exc
-    if index + 1 >= len(PHASE_SEQUENCE):
-        return None
-    return PHASE_SEQUENCE[index + 1]
-
-
-def workflow_next_steps(current_phase: str, next_phase: str | None, awaiting_approval: bool) -> list[str]:
-    steps = ["Open outputs/review/copilot-runbook.md in VS Code."]
-    if awaiting_approval:
-        steps.append(f"Review {current_phase}, then approve it before any later runtime phase can run.")
-        if next_phase:
-            steps.append(f"After approval, run {next_phase} from the CLI or the matching VS Code task.")
-        else:
-            steps.append("After approval, treat the pack as ready for human review and final refinement.")
-    else:
-        if next_phase:
-            steps.append(f"Run {next_phase} from the CLI or the matching VS Code task.")
-        else:
-            steps.append("All runtime phases are complete. Perform the final human review.")
-    return steps
-
-
-def approve_current_phase(workspace: Path) -> Path:
-    workspace = Path(workspace)
-    status = load_workflow_status(workspace)
-    if not status.get("user_confirmation_required"):
-        raise RuntimeError("No pending phase approval is required right now.")
-    current_phase = str(status.get("current_phase"))
-    approved_value = status.get("approved_phases", [])
-    approved_phases = list(approved_value) if isinstance(approved_value, list) else []
-    if current_phase not in approved_phases:
-        approved_phases.append(current_phase)
-    status["approved_phases"] = approved_phases
-    status["user_confirmation_required"] = False
-    status["phase_state"] = "approved"
-    next_phase = next_phase_after(current_phase)
-    status["next_phase"] = next_phase
-    status["allowed_actions"] = ([f"run-phase {next_phase}"] if next_phase else [])
-    status["next_steps"] = workflow_next_steps(current_phase, next_phase, awaiting_approval=False)
-    return save_workflow_status(workspace, status)
 
 
 def build_visual_plan(requirements: list[Requirement]) -> tuple[str, list[tuple[str, str]]]:
@@ -922,6 +616,13 @@ def render_slide_pack_scaffold(requirements: list[Requirement]) -> str:
         "Every substantive slide should explain how the vendor will address the requirement or concern.",
         "Technology focus: favor solution architecture, integration, security, environments, engineering, testing, migration, and delivery mechanics over pricing or procurement material unless the user explicitly asks otherwise.",
         "",
+        "Wording rules:",
+        "- Avoid default first-person phrasing such as we, our, or we'll unless the user explicitly wants that tone.",
+        "- Prefer consulting-firm response wording such as 'The proposed approach', 'The response addresses', or 'Delivery will'.",
+        "- Use bullets only where they improve scan value.",
+        "- Keep short prose or speaker-ready text where explanation is clearer than bullets.",
+        "- Show how the requirement is addressed, not just what the client asked for.",
+        "",
         f"Target slide count: {estimate_target_slide_count(requirements)}",
         "",
         "Suggested technical slide sequence:",
@@ -931,7 +632,8 @@ def render_slide_pack_scaffold(requirements: list[Requirement]) -> str:
         lines.append(f"Slide {index}: {slide['title']}")
         lines.append(f"  Focus: {slide['focus']}")
         lines.append(f"  Visual: {slide['visual']}")
-        lines.append("  Drafting note: make the content response-ready and technically specific, not generic or procurement-led.")
+        lines.append("  Drafting form: default to short prose or speaker-ready text; use bullets only if they improve scan value.")
+        lines.append("  Drafting note: make the content response-ready, technically specific, and phrased like a consulting-firm response rather than generic bid filler.")
         lines.append("")
     lines.append("Review rule: if the client material is vague, prefer discovery and clarification slides over premature architecture commitments.")
     return "\n".join(lines).strip() + "\n"
@@ -1060,7 +762,7 @@ def render_copilot_runbook(
         "Phase 4 - Storyboard and slide drafting",
         "Lead agents: Arc / Storyboard Architect, then Forge / Slide Strategist",
         "Prompt:",
-        "Announce the active agent, create outputs/slide-pack.md, and draft a richer technology-focused slide pack that scales with the RFP size. Favor solution architecture, integration, security, engineering, deployment, migration, and development approach. Stop after this phase.",
+        "Announce the active agent, create outputs/slide-pack.md, and draft a richer technology-focused slide pack that scales with the RFP size. Favor solution architecture, integration, security, engineering, deployment, migration, and development approach. Prefer consulting-firm response wording over default first-person language, and use bullets only where they improve scan value. Stop after this phase.",
         "Primary file to improve in this phase:",
         "- outputs/slide-pack.md",
         "Exit rule: ask the user for explicit approval before moving to Phase 5.",
@@ -1095,237 +797,6 @@ def render_copilot_runbook(
     lines.append("- implied concerns must be surfaced, not buried")
     lines.append("- unsupported claims must be challenged before sign-off")
     return "\n".join(lines).strip() + "\n"
-
-
-def path_resolves_within(root: Path, candidate: Path) -> bool:
-    try:
-        candidate.resolve().relative_to(root.resolve())
-        return True
-    except ValueError:
-        return False
-
-
-def load_documents(raw_dir: Path) -> list[DocumentRecord]:
-    extractor = MarkItDownExtractor()
-    documents: list[DocumentRecord] = []
-    resolved_raw_dir = raw_dir.resolve()
-
-    for path in sorted(raw_dir.rglob("*")):
-        if not path.is_file():
-            continue
-        if not path_resolves_within(resolved_raw_dir, path):
-            documents.append(
-                DocumentRecord(
-                    path=str(path),
-                    suffix=path.suffix.lower(),
-                    status="placeholder",
-                    content=(
-                        f"File {path.name} resolves outside inputs/raw and was skipped for safety. "
-                        "Copy the file into the workspace or add a reviewed sidecar text file inside inputs/raw before analysis."
-                    ),
-                    extraction_method="path-guard",
-                )
-            )
-            continue
-        if is_sidecar_file(path):
-            continue
-
-        suffix = path.suffix.lower()
-        if suffix in TEXT_SUFFIXES:
-            content = read_text_document(path)
-            documents.append(
-                DocumentRecord(
-                    path=str(path),
-                    suffix=suffix,
-                    status="extracted",
-                    content=content.strip(),
-                    extraction_method="native-text",
-                )
-            )
-            continue
-
-        sidecar = find_sidecar_text(path)
-        if sidecar:
-            documents.append(
-                DocumentRecord(
-                    path=str(path),
-                    suffix=suffix,
-                    status="extracted",
-                    content=read_text_document(sidecar).strip(),
-                    extraction_method="sidecar-text",
-                )
-            )
-            continue
-
-        if suffix in MARKITDOWN_SUFFIXES and extractor.available:
-            payload = extractor.extract(path)
-            if payload:
-                structured_content = payload.get("document_json")
-                documents.append(
-                    DocumentRecord(
-                        path=str(path),
-                        suffix=suffix,
-                        status="extracted",
-                        content=str(payload.get("markdown", "")).strip(),
-                        extraction_method="markitdown",
-                        structured_content=structured_content if isinstance(structured_content, dict) else None,
-                    )
-                )
-                continue
-
-        documents.append(
-            DocumentRecord(
-                path=str(path),
-                suffix=suffix,
-                status="placeholder",
-                content=(
-                    f"File {path.name} was detected but not text-extracted in this run. "
-                    "MarkItDown is required for this toolkit. If one file still fails on a prepared workstation, add a sidecar text file such as <file>.txt or <file>.md for that document."
-                ),
-                extraction_method="placeholder",
-            )
-        )
-    return documents
-
-
-def write_extracted_artifacts(documents: list[DocumentRecord], extracted_dir: Path) -> None:
-    extracted_dir.mkdir(parents=True, exist_ok=True)
-    for index, document in enumerate(documents, start=1):
-        safe_stem = slugify_source_name(Path(document.path).name)
-        artifact_name = f"{index:03d}-{safe_stem}.md"
-        artifact_path = extracted_dir / artifact_name
-        artifact_path.write_text(document.content or "", encoding="utf-8")
-        document.artifact_path = str(artifact_path)
-
-        if document.structured_content is not None:
-            structured_name = f"{index:03d}-{safe_stem}.json"
-            structured_path = extracted_dir / structured_name
-            structured_path.write_text(json.dumps(document.structured_content, indent=2), encoding="utf-8")
-            document.structured_artifact_path = str(structured_path)
-
-
-def is_sidecar_file(path: Path) -> bool:
-    if path.suffix.lower() not in {".txt", ".md"}:
-        return False
-    candidate = Path(str(path)[: -len(path.suffix)])
-    return candidate.suffix.lower() in MARKITDOWN_SUFFIXES and candidate.exists()
-
-
-def find_sidecar_text(path: Path) -> Path | None:
-    candidates = [
-        Path(f"{path}.txt"),
-        Path(f"{path}.md"),
-        path.with_suffix(".txt"),
-        path.with_suffix(".md"),
-    ]
-    for candidate in candidates:
-        if candidate.exists() and candidate.is_file():
-            return candidate
-    return None
-
-
-def read_text_document(path: Path) -> str:
-    suffix = path.suffix.lower()
-    raw = path.read_text(encoding="utf-8", errors="ignore")
-    if suffix == ".csv":
-        return csv_to_markdown(raw)
-    if suffix in {".html", ".htm"}:
-        return html_to_text(raw)
-    if suffix == ".json":
-        return json_to_text(raw)
-    return raw
-
-
-def csv_to_markdown(raw: str) -> str:
-    rows = list(csv.reader(raw.splitlines()))
-    if not rows:
-        return ""
-    width = max(len(row) for row in rows)
-    normalized = [row + [""] * (width - len(row)) for row in rows]
-    header = normalized[0]
-    separator = ["---"] * width
-    body = normalized[1:]
-    markdown_rows = [header, separator, *body]
-    return "\n".join("| " + " | ".join(cell.strip() for cell in row) + " |" for row in markdown_rows)
-
-
-def html_to_text(raw: str) -> str:
-    text = re.sub(r"<script[\s\S]*?</script>", " ", raw, flags=re.IGNORECASE)
-    text = re.sub(r"<style[\s\S]*?</style>", " ", text, flags=re.IGNORECASE)
-    text = re.sub(r"<[^>]+>", " ", text)
-    text = unescape(text)
-    return re.sub(r"\s+", " ", text).strip()
-
-
-def json_to_text(raw: str) -> str:
-    try:
-        data = json.loads(raw)
-    except json.JSONDecodeError:
-        return raw
-    flattened: list[str] = []
-    flatten_json(data, flattened)
-    return "\n".join(flattened)
-
-
-def flatten_json(value: object, lines: list[str], prefix: str = "") -> None:
-    if isinstance(value, dict):
-        for key, nested in value.items():
-            next_prefix = f"{prefix}.{key}" if prefix else str(key)
-            flatten_json(nested, lines, next_prefix)
-    elif isinstance(value, list):
-        for index, nested in enumerate(value, start=1):
-            next_prefix = f"{prefix}[{index}]" if prefix else f"[{index}]"
-            flatten_json(nested, lines, next_prefix)
-    else:
-        lines.append(f"{prefix}: {value}")
-
-
-def extract_requirements(documents: Iterable[DocumentRecord]) -> list[Requirement]:
-    requirements: list[Requirement] = []
-    seen: set[tuple[str, str, str]] = set()
-    counter = 1
-    for document in documents:
-        if document.status != "extracted":
-            continue
-        for sentence in split_sentences(document.content):
-            normalized = normalize_sentence(sentence)
-            if not normalized:
-                continue
-            if is_requirement_sentence(normalized):
-                category = categorize_sentence(sentence)
-                key = ("explicit", category, normalized)
-                if key not in seen:
-                    seen.add(key)
-                    requirements.append(
-                        Requirement(
-                            req_id=f"REQ-{counter:03d}",
-                            kind="explicit",
-                            category=category,
-                            text=sentence.strip(),
-                            source_path=document.path,
-                            source_excerpt=sentence.strip(),
-                        )
-                    )
-                    counter += 1
-            if not is_priority_signal_sentence(normalized):
-                continue
-            for category in infer_priority_categories(sentence):
-                key = ("implied", category, normalized)
-                if key in seen:
-                    continue
-                seen.add(key)
-                requirements.append(
-                    Requirement(
-                        req_id=f"REQ-{counter:03d}",
-                        kind="implied",
-                        category=category,
-                        text=sentence.strip(),
-                        source_path=document.path,
-                        source_excerpt=sentence.strip(),
-                    )
-                )
-                counter += 1
-    return requirements
 
 
 def render_requirements(requirements: Iterable[Requirement]) -> str:
@@ -1396,53 +867,3 @@ def render_red_flags(flags: Iterable[RedFlag]) -> str:
             lines.append(f"- {flag.title}: {flag.detail}")
         lines.append("")
     return "\n".join(lines).strip() + "\n"
-
-
-def split_sentences(text: str) -> list[str]:
-    cleaned = re.sub(r"\s+", " ", text).strip()
-    if not cleaned:
-        return []
-    chunks = re.split(r"(?<=[.!?])\s+", cleaned)
-    return [chunk.strip() for chunk in chunks if chunk.strip()]
-
-
-def normalize_sentence(sentence: str) -> str:
-    return re.sub(r"\s+", " ", sentence.strip().lower())
-
-
-def slugify_source_name(name: str) -> str:
-    slug = re.sub(r"[^a-zA-Z0-9]+", "-", name).strip("-").lower()
-    return slug or "document"
-
-
-def is_requirement_sentence(sentence: str) -> bool:
-    if any(hint in sentence for hint in NON_REQUIREMENT_HINTS):
-        return False
-    return any(re.search(pattern, sentence, flags=re.IGNORECASE) for pattern in REQUIREMENT_PATTERNS)
-
-
-def categorize_sentence(sentence: str) -> str:
-    lowered = sentence.lower()
-    scores: dict[str, int] = {}
-    for definition in CATEGORY_DEFINITIONS:
-        matches = sum(1 for token in definition["keywords"] if token in lowered)
-        if matches:
-            scores[definition["name"]] = matches
-    if not scores:
-        return "general"
-    priority = ["architecture", "integration", "security", "dependency", "delivery", "governance", "migration", "general"]
-    return max(scores, key=lambda name: (scores[name], -priority.index(name) if name in priority else -999))
-
-
-def is_priority_signal_sentence(sentence: str) -> bool:
-    return any(re.search(pattern, sentence, flags=re.IGNORECASE) for pattern in PRIORITY_SIGNAL_PATTERNS)
-
-
-def infer_priority_categories(sentence: str) -> list[str]:
-    lowered = sentence.lower()
-    categories = [definition["name"] for definition in CATEGORY_DEFINITIONS if any(token in lowered for token in definition["keywords"])]
-    if not categories:
-        return ["architecture"]
-    if "architecture" not in categories and any(token in lowered for token in ("resilience", "future acquisition", "future acquisitions", "scalability", "onboarding", "24x7")):
-        categories.append("architecture")
-    return list(dict.fromkeys(categories))

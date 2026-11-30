@@ -280,6 +280,7 @@ class PipelineTests(unittest.TestCase):
         readme = (repo_root / "README.md").read_text(encoding="utf-8").lower()
         agents = (repo_root / "AGENTS.md").read_text(encoding="utf-8").lower()
         front_door = (repo_root / "agents" / "rfp-architect.md").read_text(encoding="utf-8").lower()
+        slide_strategist = (repo_root / "agents" / "slide-strategist.md").read_text(encoding="utf-8").lower()
         copilot_instructions = (repo_root / ".github" / "copilot-instructions.md").read_text(encoding="utf-8").lower()
         phase_one_prompt = (repo_root / ".github" / "prompts" / "phase-01-extraction-review.prompt.md").read_text(encoding="utf-8").lower()
         phase_five_prompt = (repo_root / ".github" / "prompts" / "phase-05-visuals-and-diagrams.prompt.md").read_text(encoding="utf-8").lower()
@@ -299,12 +300,31 @@ class PipelineTests(unittest.TestCase):
         self.assertIn("rewrite the whole target file", copilot_instructions)
         self.assertIn("atlas", phase_one_prompt)
         self.assertIn("announce the active agent", phase_one_prompt)
+        self.assertIn("avoid default first-person wording such as we", slide_strategist)
+        self.assertIn("use bullets only where they improve scan value", slide_strategist)
+        self.assertNotIn("prefer wording such as we will", slide_strategist)
         self.assertIn("no <br>", phase_five_prompt)
         self.assertIn("more than one diagram family", phase_five_prompt)
         self.assertIn("chat.promptfiles", vscode_settings)
         self.assertIn("approve current phase", vscode_tasks)
         self.assertIn("run phase 5", vscode_tasks)
         self.assertNotIn("init workspace", vscode_tasks)
+
+    def test_slide_pack_guidance_prefers_consulting_firm_wording_over_default_we_bullets(self) -> None:
+        temp_dir, workspace = self.prepare_phase_one_workspace()
+        self.addCleanup(temp_dir.cleanup)
+        approve_current_phase(workspace)
+        run_phase(workspace, "phase_2_requirement_framing")
+        approve_current_phase(workspace)
+        run_phase(workspace, "phase_3_assumptions")
+        approve_current_phase(workspace)
+        result = run_phase(workspace, "phase_4_storyboard_and_slides")
+
+        slide_pack_text = result.created_paths[0].read_text(encoding="utf-8").lower()
+        self.assertIn("avoid default first-person phrasing such as we, our, or we'll", slide_pack_text)
+        self.assertIn("prefer consulting-firm response wording", slide_pack_text)
+        self.assertIn("use bullets only where they improve scan value", slide_pack_text)
+        self.assertIn("keep short prose or speaker-ready text", slide_pack_text)
 
 
 if __name__ == "__main__":
