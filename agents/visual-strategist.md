@@ -10,7 +10,7 @@ Inputs to review
 - outputs/requirements.md
 - outputs/slide-pack.md
 - outputs/traceability.json
-- outputs/review/agentic-run.json
+- outputs/review/workflow-status.json
 - extracted evidence supplied in the task payload
 
 Allowed visual families
@@ -53,10 +53,7 @@ When reporting back, provide:
 - rationale for each diagram family chosen
 - any visuals that should be removed because they add little value
 
-When running through the command bridge, return JSON with:
-- `slide_visuals`: list of `{title, visual, rationale}`
-- `supplemental_diagrams`: list of `{title, visual, purpose, filename_hint}`
-- `visual_themes`: list of strings
+When reporting through Copilot, make the chosen visual families, rationale, and supplemental diagram ideas explicit in normal markdown or bullets.
 
 Quality gates
 

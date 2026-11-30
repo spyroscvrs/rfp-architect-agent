@@ -39,10 +39,7 @@ When reporting back, provide:
 - weakly supported or ambiguous items
 - any extraction or categorization gaps that should be handed to the coverage mapper or front-door agent
 
-When running through the command bridge, return JSON with:
-- `requirements`: list of `{kind, category, text, source_excerpt, source_path?}`
-- `themes`: list of strings
-- `ambiguities`: list of strings
+When reporting through Copilot, produce a clear markdown or bullet summary of extracted requirements, themes, and ambiguities.
 
 Quality gates
 

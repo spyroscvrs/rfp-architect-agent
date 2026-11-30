@@ -45,10 +45,7 @@ When reporting back, provide:
 - what kind of fix is needed
 - whether the problem is missing evidence, poor wording, or poor structure
 
-When running through the command bridge, return JSON with:
-- `issues`: list of `{severity, title, detail}`
-- `revision_required`: boolean
-- `revision_brief`: concise rewrite direction when a revision round is needed
+When reporting through Copilot, list prioritized issues plainly and say whether a rewrite is required or whether targeted wording changes are enough.
 
 Quality gates
 

@@ -29,8 +29,7 @@ When reporting back, provide:
 - why each item matters
 - whether the pack is fit for human review, revision, or hold
 
-When running through the command bridge, return JSON with:
-- `red_flags`: list of `{severity, title, detail}`
+When reporting through Copilot, list blockers and warnings plainly in markdown.
 
 Quality gates
 

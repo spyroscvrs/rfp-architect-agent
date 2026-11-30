@@ -11,7 +11,7 @@ Inputs to review
 - outputs/requirements.md
 - outputs/slide-pack.md
 - outputs/visual-plan.md
-- outputs/review/agentic-run.json
+- outputs/review/workflow-status.json
 - outputs/diagrams/*.md
 
 Allowed visual types
@@ -58,9 +58,7 @@ Must not do
 - do not redesign the slide narrative or decide what the vendor promise should be
 - do not reinterpret requirements that belong to Requirements Analyst or Implied Requirements Analyst
 
-When running through the command bridge, return JSON with:
-- `slides`: list of `{title, visual}`
-- `diagram_specs`: list of `{filename, title, visual, content}`
+When reporting through Copilot, state which slides should stay content-only, which need visuals, and what markdown diagram artifacts should be created.
 
 When multiple diagrams are justified, generate a purposeful set rather than collapsing everything into one generic architecture diagram.
 

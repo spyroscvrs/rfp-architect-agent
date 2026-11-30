@@ -37,9 +37,7 @@ When reporting back, provide:
 - response implications for slides, visuals, or assumptions
 - any hidden concerns that are still weakly addressed
 
-When running through the command bridge, return JSON with:
-- `implied_requirements`: list of `{category, text, source_excerpt, source_path?}`
-- `response_implications`: list of strings
+When reporting through Copilot, produce a clear markdown or bullet summary of implied requirements and the response implications they create.
 
 Quality gates
 

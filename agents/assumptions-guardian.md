@@ -41,8 +41,7 @@ When reporting back, provide:
 - any missing protective assumptions
 - any items that should be removed because they are facts, not assumptions
 
-When running through the command bridge, return JSON with:
-- `assumptions`: list of `{statement, reasoning}`
+When reporting through Copilot, produce a clean markdown assumptions list in the format Assumption / Reasoning.
 
 Quality gates
 

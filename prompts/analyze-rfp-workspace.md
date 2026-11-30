@@ -1,14 +1,13 @@
 Prompt: Analyze an RFP workspace
 
-Use the local toolkit in this repo.
+Use the local toolkit in this repo together with GitHub Copilot in VS Code.
 
 Steps:
 1. Run the doctor command first so you know whether MarkItDown is available.
-1a. Confirm an AI command bridge is configured. If not, stop and say the workstation is not ready.
 2. If the workspace does not exist, initialize it.
 3. Confirm the user has placed the client files into <workspace>/inputs/raw.
-4. Analyze the workspace.
-5. Read these outputs and summarize the result for the user:
+4. Run analyze to prepare the drafting workspace.
+5. Read these outputs and summarize the preparation status for the user:
    - working/extracted/documents.json
    - working/extracted/*.md
    - working/extracted/*.json
@@ -17,11 +16,12 @@ Steps:
    - outputs/slide-pack.md
    - outputs/visual-plan.md
    - outputs/coverage-matrix.md
-   - outputs/review/specialist-pass-sequence.md
    - outputs/review/red-flags.md
-   - outputs/review/agentic-run.json
+   - outputs/review/specialist-pass-sequence.md
+   - outputs/review/workflow-status.json
+   - outputs/review/copilot-runbook.md
 6. If any binary files were not extracted, tell the user plainly and treat the red-flag report as a blocker.
-7. Always use the structured specialist review loop and report which passes ran.
+7. Then continue the specialist workflow in Copilot using the runbook, rather than asking the user to configure a provider or bridge.
 
 Suggested commands:
 - export PYTHONPATH="$PWD/src"

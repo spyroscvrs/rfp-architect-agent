@@ -9,7 +9,7 @@ Inputs to review
 - outputs/requirements.md
 - outputs/assumptions.md
 - outputs/traceability.json
-- outputs/review/agentic-run.json
+- outputs/review/workflow-status.json
 - extracted evidence supplied in the task payload
 
 Focus
@@ -40,9 +40,7 @@ When reporting back, provide:
 - mandatory slide themes
 - optional supporting slide themes
 
-When running through the command bridge, return JSON with:
-- `storyline`: list of `{title, purpose, priority}`
-- `narrative_summary`: string
+When reporting through Copilot, make the storyline explicit in normal markdown or bullets so the next specialist can draft slides from it.
 
 Quality gates
 

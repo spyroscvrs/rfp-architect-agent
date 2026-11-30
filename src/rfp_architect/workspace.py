@@ -11,7 +11,8 @@ ANALYSIS_OUTPUTS = [
     {"config_key": "coverage_matrix", "attr": "coverage_matrix_path", "label": "Coverage matrix", "relative_path": "outputs/coverage-matrix.md"},
     {"config_key": "specialist_sequence", "attr": "specialist_sequence_path", "label": "Specialist sequence", "relative_path": "outputs/review/specialist-pass-sequence.md"},
     {"config_key": "red_flags", "attr": "red_flags_path", "label": "Red flags", "relative_path": "outputs/review/red-flags.md"},
-    {"config_key": "agentic_run", "attr": "agentic_run_path", "label": "Agentic run", "relative_path": "outputs/review/agentic-run.json"},
+    {"config_key": "workflow_status", "attr": "workflow_status_path", "label": "Workflow status", "relative_path": "outputs/review/workflow-status.json"},
+    {"config_key": "copilot_runbook", "attr": "copilot_runbook_path", "label": "Copilot runbook", "relative_path": "outputs/review/copilot-runbook.md"},
 ]
 
 EXTRACTED_ARTIFACTS = [
@@ -22,6 +23,7 @@ EXTRACTED_ARTIFACTS = [
 
 DEFAULT_PROJECT_YAML = """project_name: New Client RFP
 response_mode: presentation
+editor_runtime: github-copilot-in-vscode
 preferred_visuals:
   - architecture diagram
   - integration diagram

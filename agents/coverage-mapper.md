@@ -28,8 +28,7 @@ When reporting back, provide:
 - which slides map to which requirements
 - where the current response needs an explicit answer, not just thematic overlap
 
-When running through the command bridge, return JSON with:
-- `coverage_rows`: list of `{req_id, requirement, category, status, evidence}`
+When reporting through Copilot, present the coverage matrix in markdown with requirement id, category, status, and evidence.
 
 Quality gates
 

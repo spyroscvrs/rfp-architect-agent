@@ -30,11 +30,7 @@ When reporting back, provide:
 - which artifact should be reviewed next
 - whether the package is ready for human review or still too early
 
-When running through the command bridge, return JSON with:
-- `stage`: short readiness stage label
-- `missing_passes`: list of strings
-- `next_artifact`: path or artifact name
-- `ready`: boolean
+When reporting through Copilot, state the current stage, any missing specialist passes, the next artifact to review, and whether the pack is ready for human review.
 
 Quality gates
 

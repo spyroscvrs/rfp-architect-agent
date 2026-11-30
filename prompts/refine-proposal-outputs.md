@@ -18,7 +18,7 @@ Read:
 - outputs/visual-plan.md
 - outputs/coverage-matrix.md
 - outputs/review/red-flags.md
-- outputs/review/agentic-run.json
+- outputs/review/workflow-status.json
 
 Then:
 - propose wording improvements

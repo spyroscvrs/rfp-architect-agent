@@ -1,81 +1,83 @@
 # RFP Architect
 
-> Local, evidence-first, agentic RFP response generation.
+> Local, evidence-first RFP response toolkit for VS Code + GitHub Copilot teams.
 
-RFP Architect turns a client RFP workspace into proposal-ready response artifacts without pretending a deterministic rules engine is an AI solution.
+RFP Architect is built for the setup you actually have:
+- one shared repo
+- local document extraction
+- GitHub Copilot already available in VS Code
+- model choice handled in the Copilot UI by your organization
 
-It keeps the plumbing deterministic and the proposal thinking agentic.
+This repo is not supposed to ask each user to wire up their own provider, API keys, or bridge command.
 
-## What it is
+## The plain-English setup
 
-RFP Architect is a local toolkit for:
-- extracting evidence from client documents
-- identifying explicit and implied requirements
-- generating protective assumptions
-- drafting response-ready slide content
-- choosing visuals and generating diagram artifacts
-- red-teaming the response before human review
+Each team member does only this:
 
-## What it is not
+1. Clone this repo
+2. Create a Python virtual environment
+3. Install this repo
+4. Open the repo in VS Code
+5. Use GitHub Copilot on the right-hand side
 
-It is not:
-- a deterministic deck templater
-- a hidden fallback chain that silently writes generic slides when AI is unavailable
-- a cloud ingestion service
-- a web fetcher built on top of MarkItDown
+That is it.
+
+They do not need to:
+- clone the MarkItDown repo separately
+- manually configure an LLM provider in this repo
+- set a bridge command
+- run a separate local model backend
+
+## How MarkItDown fits in
+
+MarkItDown is an internal dependency of this repo.
+
+When a teammate runs:
+
+```bash
+python -m pip install -e .
+```
+
+this repo installs its own dependencies, including `markitdown[all]`.
+
+So the real model is:
+- teammates install your repo
+- your repo pulls MarkItDown
+- your repo decides when to use MarkItDown
+- teammates do not operate MarkItDown directly
 
 ## Operating model
 
-| Layer | What stays deterministic | What stays agentic |
+| Layer | What the repo does | What Copilot does |
 |---|---|---|
-| Ingestion | workspace scan, file routing, artifact persistence, validation | none |
-| Evidence prep | text normalization, traceability persistence | none |
-| Proposal shaping | none | requirements, implied requirements, assumptions, storyline, slides, visuals, diagrams |
-| Review | artifact rendering, run logging | critique, revision pressure, readiness judgment |
+| Setup | workspace creation, file routing, extraction, artifact persistence | none |
+| Evidence prep | extracted markdown, metadata, traceability, review scaffolds | none |
+| Proposal shaping | starter artifacts only | requirements refinement, implied requirements, assumptions, storyline, slides, visuals, diagrams |
+| QA | red-flag scaffolding, workflow status, runbook | critique, revision, final proposal wording |
 
-## End-to-end flow
+## What `analyze` does now
 
-```mermaid
-flowchart TD
-    A[inputs/raw] --> B[Extraction router]
-    B --> C[Native text path]
-    B --> D[Sidecar text path]
-    B --> E[MarkItDown local conversion]
-    C --> F[working/extracted]
-    D --> F
-    E --> F
-    F --> G[Specialist review loop]
-    G --> H[Requirements]
-    G --> I[Assumptions]
-    G --> J[Slide pack]
-    G --> K[Visual plan]
-    G --> L[Diagrams]
-    G --> M[Coverage + red flags + run log]
-```
+`analyze` no longer tries to run an internal LLM bridge.
 
-## Why teams use it
+It prepares a Copilot-ready drafting workspace by:
+- extracting local files
+- writing evidence artifacts under `working/extracted/`
+- extracting candidate requirements
+- creating drafting scaffolds for assumptions, slides, and visuals
+- writing a coverage starter file
+- writing red flags for extraction gaps
+- writing a Copilot runbook for the specialist workflow
 
-- One repo, one workflow, one workspace model
-- Markdown-first outputs, including diagrams
-- No deterministic drafting fallback when the AI bridge is missing
-- Reviewable intermediate artifacts under `working/` and `outputs/`
-- Safer local-only document routing for MarkItDown-backed extraction
+So the repo becomes the toolkit.
+GitHub Copilot in VS Code becomes the agent runtime.
 
 ## Quick start
-
-1. Create and activate a virtual environment.
-2. Install the repo.
-3. Configure an AI command bridge.
-4. Run `doctor`.
-5. Initialize a workspace.
-6. Put client files into `inputs/raw`.
-7. Run `analyze`.
-
-## 5-minute setup
 
 ### macOS / Linux
 
 ```bash
+git clone <your-repo-url>
+cd rfp-architect-agent
 python3 -m venv .venv
 source .venv/bin/activate
 python3 -m pip install -e .
@@ -86,6 +88,8 @@ python3 -m rfp_architect doctor
 ### Windows PowerShell
 
 ```powershell
+git clone <your-repo-url>
+cd rfp-architect-agent
 py -3 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 py -3 -m pip install -e .
@@ -93,44 +97,134 @@ $env:PYTHONPATH="$PWD\src"
 py -3 -m rfp_architect doctor
 ```
 
-## Runtime requirements
+## What `doctor` means
 
-Every workstation needs:
-- Python 3.10+
-- `python` or `py` on PATH
-- this repo installed into a virtual environment
-- an AI command bridge that reads JSON from stdin and returns JSON to stdout
+`doctor` checks local toolkit readiness, not model-provider readiness.
 
-The repo currently depends on `markitdown[all]` for the simplest teammate setup.
+Today it checks whether MarkItDown is available in the repo environment.
 
-Important: the runtime does not use MarkItDown broadly just because the package is installed broadly.
-The toolkit still uses only the narrow local-file conversion path in code.
+If `doctor` is good, the next step is not provider setup.
+The next step is to open VS Code and use GitHub Copilot with the repo.
 
-RFP Architect will not run proposal analysis without the AI bridge.
+## Team workflow
 
-Configure the bridge with either:
-- `RFP_ARCHITECT_LLM_COMMAND`
-- `--ai-command "<command>"`
-
-## Core workflow
-
-### macOS / Linux
+### Step 1: initialize a workspace
 
 ```bash
-export PYTHONPATH="$PWD/src"
-python3 -m rfp_architect doctor
 python3 -m rfp_architect init-workspace ./workspaces/acme-rfp
-python3 -m rfp_architect analyze ./workspaces/acme-rfp --title "Acme RFP" --ai-command "python3 ./scripts/my-llm-bridge.py"
 ```
 
-### Windows PowerShell
+### Step 2: place client files here
 
-```powershell
-$env:PYTHONPATH="$PWD\src"
-py -3 -m rfp_architect doctor
-py -3 -m rfp_architect init-workspace .\workspaces\acme-rfp
-py -3 -m rfp_architect analyze .\workspaces\acme-rfp --title "Acme RFP" --ai-command "py -3 .\scripts\my-llm-bridge.py"
+```text
+workspaces/acme-rfp/inputs/raw/
 ```
+
+Optional notes go here:
+
+```text
+workspaces/acme-rfp/inputs/notes/
+```
+
+### Step 3: prepare the workspace
+
+```bash
+python3 -m rfp_architect analyze ./workspaces/acme-rfp --title "Acme RFP"
+```
+
+### Step 4: open VS Code + Copilot
+
+Then use GitHub Copilot in the editor UI to continue the specialist workflow.
+
+## Suggested Copilot prompt
+
+Paste this into Copilot Chat or Agent mode:
+
+```text
+Run the specialist workflow for this workspace. Start with Workflow Conductor, then review extracted artifacts, validate explicit and implied requirements, draft protective assumptions, shape the deck, choose visuals selectively, draft diagrams in markdown, check coverage, red-team the result, and finish with a red-flag audit.
+```
+
+## What to write first, second, third
+
+If a teammate opens the repo for the first time, use this sequence in GitHub Copilot.
+
+### First message
+
+Use this to get oriented:
+
+```text
+Run doctor for this repo and tell me if the local toolkit is ready. Then explain where I should put the client files.
+```
+
+Expected outcome:
+- Copilot runs `doctor`
+- confirms whether MarkItDown is available
+- points you to `workspaces/<client>/inputs/raw/`
+
+### Second message
+
+After creating or choosing a workspace and adding the client files:
+
+```text
+Initialize the workspace if needed, then run analyze for this workspace and show me the outputs that were created.
+```
+
+Expected outcome:
+- Copilot runs `init-workspace` if needed
+- runs `analyze`
+- shows the generated files under `working/extracted/` and `outputs/`
+
+### Third message
+
+After extraction is complete:
+
+```text
+Review the extracted artifacts first, then summarize the explicit requirements, implied requirements, and any extraction gaps or blockers.
+```
+
+Expected outcome:
+- Copilot reads `working/extracted/*.md`
+- checks `outputs/requirements.md`
+- checks `outputs/review/red-flags.md`
+- tells you what was actually found versus what is still unclear
+
+### Fourth message
+
+When you want proposal drafting to begin:
+
+```text
+Use the specialist workflow to draft the response pack. Start with Workflow Conductor, then produce assumptions, slide direction, visual recommendations, and any markdown diagram artifacts that are justified.
+```
+
+Expected outcome:
+- Copilot uses the specialist agent files in `agents/`
+- drafts response-ready content
+- keeps diagrams in markdown form
+- calls out blockers instead of hiding them
+
+### Fifth message
+
+When you want a quality pass:
+
+```text
+Red-team the current response pack, show me weak claims or weak slides, then revise the pack so it reads like a stronger vendor response.
+```
+
+Expected outcome:
+- Copilot critiques the current draft
+- strengthens wording
+- improves coverage and response quality
+- keeps assumptions and facts separate
+
+## Short interaction pattern
+
+If you want the shortest possible version, the team can follow this pattern:
+
+1. `Run doctor and tell me where the files go.`
+2. `Initialize the workspace and run analyze.`
+3. `Review extracted artifacts and summarize requirements and blockers.`
+4. `Draft the response pack using the specialist workflow.`
+5. `Red-team it and improve it.`
 
 ## Workspace layout
 
@@ -148,39 +242,57 @@ workspaces/<client>/
     project.yaml
 ```
 
-Put client source files in:
-- `workspaces/<client>/inputs/raw/`
+## What files the repo produces
 
-Optional analyst notes go in:
-- `workspaces/<client>/inputs/notes/`
+### Extraction artifacts
 
-## Doctor check
+- `working/extracted/documents.json`
+- `working/extracted/*.md`
+- `working/extracted/*.json`
 
-`doctor` reports whether the workstation is ready for agentic analysis.
+For MarkItDown-routed files:
+- `.md` is the main evidence artifact
+- `.json` is lightweight metadata from this repo
+- current metadata includes backend, title, source path, preview, conversion API, and markdown character count
 
-A workstation is ready only when both are true:
-- MarkItDown extraction is available
-- the AI command bridge is configured
+### Drafting artifacts
+
+- `outputs/requirements.md`
+- `outputs/assumptions.md`
+- `outputs/slide-pack.md`
+- `outputs/visual-plan.md`
+- `outputs/traceability.json`
+- `outputs/coverage-matrix.md`
+
+### Review artifacts
+
+- `outputs/review/red-flags.md`
+- `outputs/review/specialist-pass-sequence.md`
+- `outputs/review/workflow-status.json`
+- `outputs/review/copilot-runbook.md`
 
 ## How file handling works
 
-RFP Architect follows MarkItDown's documented guidance to use the narrowest conversion API needed and to treat file access as privileged I/O.
+RFP Architect follows MarkItDown's documented security posture:
+- use the narrowest conversion API needed
+- treat file access as privileged I/O
+- avoid broad or permissive conversion paths
 
-That is why the repo does all of the following:
-- uses `convert_local(...)`, not the broad `convert(...)` entrypoint
+That is why this repo:
+- uses `convert_local(...)`, not broad `convert(...)`
 - keeps MarkItDown plugins disabled
-- stays local-file only in the extractor path
+- uses local files only in the extractor path
 - blocks files that resolve outside `inputs/raw`
-- prefers reviewed sidecar text over risky guesswork when a file still fails
+- prefers reviewed sidecar text when a file still fails
 
 ### File routing order
 
 | Priority | Route | When it is used |
 |---|---|---|
-| 1 | Native text | For plain text-like files the repo already handles directly |
-| 2 | Sidecar text | When `file.ext.txt` or `file.ext.md` exists next to a routed file |
-| 3 | MarkItDown local conversion | For supported local binary/Office/document inputs |
-| 4 | Placeholder + blocking red flag | When none of the above can safely produce evidence |
+| 1 | Native text | for text-like files already handled by the repo |
+| 2 | Sidecar text | when `file.ext.txt` or `file.ext.md` exists next to a routed file |
+| 3 | MarkItDown local conversion | for supported binary / Office / document inputs |
+| 4 | Placeholder + blocking red flag | when none of the above can safely produce evidence |
 
 ### Native text route
 
@@ -197,7 +309,7 @@ These bypass MarkItDown and are read directly:
 
 ### MarkItDown-routed local files
 
-These are routed through MarkItDown's local conversion path:
+These are routed through MarkItDown local conversion:
 - `pdf`
 - `docx`
 - `doc`
@@ -215,134 +327,40 @@ These are routed through MarkItDown's local conversion path:
 
 ### Sidecar fallback
 
-If a local file still fails to convert cleanly, add one of these next to it:
+If one file still fails, add either:
 - `file.ext.txt`
 - `file.ext.md`
 
-The sidecar is treated as the reviewed fallback evidence source for that file.
+next to the source file.
 
-### Safety rule
+### Path safety rule
 
 If a file inside `inputs/raw` is a symlink that resolves outside the workspace raw folder, the repo skips it and records a blocking extraction gap.
 
-## MarkItDown usage notes
+## Specialist workflow used in VS Code
 
-This repo uses MarkItDown as a local Markdown converter, not as a product surface.
-
-What the repo uses:
-- local conversion
-- Markdown output
-- lightweight title/preview metadata
-
-What the repo intentionally does not use in the default extraction path:
-- URL conversion
-- plugin-driven behavior
-- cloud analyzers
-- web fetching
-- image captioning workflows
-- audio transcription workflows
-
-This keeps teammate behavior more predictable and aligns with the repo's security posture.
-
-## AI bridge contract
-
-The bridge command must:
-- read one JSON object from stdin
-- return one JSON object to stdout
-- preserve exact JSON structure
-- implement the specialist tasks requested in the payload
-
-Current specialist task names:
-- `workflow_conductor`
-- `requirements_analyst`
-- `implied_requirements_analyst`
-- `assumptions_guardian`
-- `storyboard_architect`
-- `slide_strategist`
-- `visual_strategist`
-- `diagram_architect`
-- `coverage_mapper`
-- `response_red_team`
-- `red_flag_auditor`
-
-## Specialist chain
-
-| Step | Specialist | Purpose |
-|---|---|---|
-| 1 | Workflow Conductor | gates the run and final readiness |
-| 2 | Requirements Analyst | extracts explicit asks only |
-| 3 | Implied Requirements Analyst | surfaces hidden asks and response implications |
-| 4 | Assumptions Guardian | generates protective assumptions |
-| 5 | Storyboard Architect | shapes the proposal narrative |
-| 6 | Slide Strategist | drafts response-ready slide content |
-| 7 | Visual Strategist | chooses the visual portfolio |
-| 8 | Diagram Architect | generates markdown diagram artifacts |
-| 9 | Coverage Mapper | checks requirement-to-response coverage |
-| 10 | Response Red Team | critiques weak or generic response behavior |
-| 11 | Red-Flag Auditor | labels blockers vs warnings |
-| 12 | Workflow Conductor | performs the final gate |
-
-If red-team review finds weak response shaping, the slide, visual, diagram, and coverage stages are rerun as a revision bundle.
-
-## Outputs
-
-### Extraction artifacts
-
-| Artifact | Purpose |
-|---|---|
-| `working/extracted/documents.json` | machine-readable extraction manifest |
-| `working/extracted/*.md` | primary evidence artifacts consumed by the agent loop |
-| `working/extracted/*.json` | lightweight extraction metadata for routed files |
-
-For MarkItDown-routed files:
-- the `.md` file is the main evidence artifact
-- the `.json` file is lightweight metadata from this toolkit, not a full layout/document model
-- current metadata includes items such as backend, title, source path, preview, conversion API, and markdown character count
-
-### Proposal artifacts
-
-- `outputs/requirements.md`
-- `outputs/assumptions.md`
-- `outputs/slide-pack.md`
-- `outputs/visual-plan.md`
-- `outputs/traceability.json`
-
-### Review artifacts
-
-- `outputs/coverage-matrix.md`
-- `outputs/review/specialist-pass-sequence.md`
-- `outputs/review/red-flags.md`
-- `outputs/review/agentic-run.json`
-- `outputs/diagrams/*.md`
+1. Workflow Conductor
+2. Requirements Analyst
+3. Implied Requirements Analyst
+4. Assumptions Guardian
+5. Storyboard Architect
+6. Slide Strategist
+7. Visual Strategist
+8. Diagram Architect
+9. Coverage Mapper
+10. Response Red Team
+11. Red-Flag Auditor
+12. Workflow Conductor final gate
 
 ## Diagram policy
 
-Diagram generation is agentic, not template-bound.
+Diagram generation remains markdown-first.
 
-The system may choose from multiple diagram families depending on the need, including:
-- target architecture diagram
-- integration diagram
-- capability map
-- domain context diagram
-- system landscape view
-- sequence diagram
-- workflow diagram
-- dependency map
-- roadmap
-- operating model view
-- responsibility matrix
-- heat map
-- phased transition view
-- data flow diagram
+All diagram artifacts should stay under:
+- `outputs/diagrams/*.md`
 
-All generated diagram artifacts must be markdown files containing Mermaid fenced blocks.
-No `.mmd` artifacts are produced.
-
-## Suggested editor prompt
-
-Use this as the first instruction in VS Code:
-
-`Run doctor, initialize the workspace if needed, tell me where to place the files, then analyze the workspace with the full specialist chain.`
+And diagrams should be written with Mermaid fenced blocks.
+No `.mmd` deliverables should be used as the working artifact.
 
 ## Failure handling
 
@@ -352,24 +370,20 @@ Use this as the first instruction in VS Code:
 - rerun `doctor`
 
 ### If one routed file still fails
-- add `file.ext.txt` or `file.ext.md` next to the source file
+- add `file.ext.txt` or `file.ext.md`
 - rerun `analyze`
 
 ### If a file is blocked by the path guard
-- copy the actual file into `inputs/raw`
-- or place a reviewed sidecar text artifact inside `inputs/raw`
+- copy the real file into `inputs/raw`
+- or add a reviewed sidecar text artifact inside `inputs/raw`
 - rerun `analyze`
-
-### If the AI bridge is missing
-- set `RFP_ARCHITECT_LLM_COMMAND`
-- or pass `--ai-command "<command>"`
 
 ## Repository contents
 
 - `README.md` — setup and operating guide
 - `AGENTS.md` — repo-level instructions for coding/chat agents
-- `agents/` — front-door and specialist agent personas
-- `prompts/` — prompt wrappers used by the AI bridge
+- `agents/` — front-door and specialist personas for Copilot-driven review
+- `prompts/` — reusable prompt text for editor-driven workflows
 - `src/rfp_architect/` — toolkit code
 - `tests/` — automated checks
 - `examples/sample-client-rfp/` — sample workspace

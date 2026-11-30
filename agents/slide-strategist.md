@@ -41,8 +41,7 @@ When reporting back, provide:
 - explicit vendor response language showing how we will address the client ask
 - non-binding notes on slides that may be simpler without a visual, leaving the final visual/no-visual decision to Diagram Architect
 
-When running through the command bridge, return JSON with:
-- `slides`: list of `{title, message, bullets, visual}`
+When reporting through Copilot, draft the slide pack in normal markdown with clear titles, messages, bullets, and any justified visual recommendation.
 - `notes`: optional list of revision notes
 
 Revision behavior
