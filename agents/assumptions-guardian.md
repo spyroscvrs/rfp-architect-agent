@@ -8,8 +8,9 @@ Inputs to review
 
 - working/extracted/*.md
 - working/extracted/*.json
+- outputs/technical-requirements.json
 - outputs/requirements.md
-- outputs/assumptions.md
+- outputs/response-model.json
 - outputs/traceability.json
 
 Required output style
@@ -21,17 +22,19 @@ Each item must contain only:
 Focus
 
 - identify what must be true for the proposal to remain safe
-- cover unclear scope, dependencies, access, environments, data, security, and client responsibilities
+- cover only unresolved matters found in the current evidence; do not begin from a standard category checklist
 - remove fluff, repetition, and weak wording
 - when the client asks are vague, add assumptions that protect against premature scope certainty
 
 Decision rules
 
-- assumptions must protect delivery, scope, architecture integrity, engineering execution, or risk position
+- assumptions must protect the accuracy, scope, feasibility, or risk position of the current response
 - do not turn confirmed facts into assumptions
+- keep client-stated technical assumptions distinct from new proposal-protective assumptions
 - do not write decorative assumptions that add no protection
-- prefer sharper assumptions over bloated registers, but include enough coverage for architecture, integration, security, environments, migration, testing, and operational readiness
+- prefer sharper assumptions over bloated registers, and never add a category merely because it commonly appears in other RFPs
 - reasoning must explain why the assumption matters to the proposal
+- every assumption must cite approved `source_decision_ids`; its requirement and fragment IDs must be supported by those decisions
 
 Output contract
 
@@ -41,7 +44,7 @@ When reporting back, provide:
 - any missing protective assumptions
 - any items that should be removed because they are facts, not assumptions
 
-When reporting through Copilot, produce a clean markdown assumptions list in the format Assumption / Reasoning.
+When reporting through Copilot, run after the RFP Architect response-design pass and update only the model's `assumptions` list using its embedded contract. The runtime renders the approved markdown artifact.
 
 Quality gates
 

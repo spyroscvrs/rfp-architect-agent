@@ -1,21 +1,19 @@
-project_name: New Client RFP
+project_name: Sample Client RFP
 response_mode: presentation
 editor_runtime: github-copilot-in-vscode
-preferred_visuals:
-  - architecture diagram
-  - integration diagram
-  - dependency map
-  - heat map
-  - roadmap
+preferred_visuals: []
 outputs:
+  technical_requirements: outputs/technical-requirements.json
   requirements: outputs/requirements.md
   traceability: outputs/traceability.json
+  response_model: outputs/response-model.json
   assumptions: outputs/assumptions.md
   slide_pack: outputs/slide-pack.md
   visual_plan: outputs/visual-plan.md
   coverage_matrix: outputs/coverage-matrix.md
+  diagram_specs: outputs/diagrams/diagram-specs.json
   specialist_sequence: outputs/review/specialist-pass-sequence.md
   red_flags: outputs/review/red-flags.md
+  red_team_findings: outputs/review/red-team-findings.md
   workflow_status: outputs/review/workflow-status.json
-  copilot_runbook: outputs/review/copilot-runbook.md
   extraction_review: outputs/review/extraction-review.md

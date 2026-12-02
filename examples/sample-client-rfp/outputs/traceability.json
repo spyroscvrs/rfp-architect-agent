@@ -2,33 +2,65 @@
   {
     "req_id": "REQ-001",
     "kind": "explicit",
-    "category": "architecture",
-    "text": "The vendor must provide a target-state solution architecture.",
+    "category": "outcome-a",
+    "text": "Explain how outcome A will be achieved.",
     "source_path": "examples/sample-client-rfp/inputs/raw/rfp.txt",
-    "source_excerpt": "The vendor must provide a target-state solution architecture."
+    "source_excerpt": "Requirement R1: Explain how outcome A will be achieved.",
+    "source_fragment_ids": [
+      "FRAG-00002"
+    ],
+    "confidence": "high",
+    "client_requirement_id": "R1",
+    "mandatory": null,
+    "response_expected": "An explanation of how outcome A will be achieved.",
+    "status": "active"
   },
   {
     "req_id": "REQ-002",
     "kind": "explicit",
-    "category": "integration",
-    "text": "The solution should integrate with the client's ERP and CRM platforms through available APIs.",
+    "category": "outcome-b",
+    "text": "Explain how outcome B will be achieved.",
     "source_path": "examples/sample-client-rfp/inputs/raw/rfp.txt",
-    "source_excerpt": "The solution should integrate with the client's ERP and CRM platforms through available APIs."
+    "source_excerpt": "Requirement R2: Explain how outcome B will be achieved.",
+    "source_fragment_ids": [
+      "FRAG-00003"
+    ],
+    "confidence": "high",
+    "client_requirement_id": "R2",
+    "mandatory": null,
+    "response_expected": "An explanation of how outcome B will be achieved.",
+    "status": "active"
   },
   {
     "req_id": "REQ-003",
     "kind": "explicit",
-    "category": "security",
-    "text": "The proposed platform must support role-based access control and audit logging.",
+    "category": "unresolved-information",
+    "text": "Identify any unresolved information that prevents a firm response.",
     "source_path": "examples/sample-client-rfp/inputs/raw/rfp.txt",
-    "source_excerpt": "The proposed platform must support role-based access control and audit logging."
+    "source_excerpt": "Requirement R3: Identify any unresolved information that prevents a firm response.",
+    "source_fragment_ids": [
+      "FRAG-00004"
+    ],
+    "confidence": "high",
+    "client_requirement_id": "R3",
+    "mandatory": null,
+    "response_expected": "A clear account of unresolved information affecting response firmness.",
+    "status": "active"
   },
   {
     "req_id": "REQ-004",
     "kind": "explicit",
-    "category": "delivery",
-    "text": "We require a phased delivery roadmap and clear implementation dependencies.",
+    "category": "response-boundary",
+    "text": "Do not introduce content absent from the RFP or an explicitly reviewed response decision.",
     "source_path": "examples/sample-client-rfp/inputs/raw/rfp.txt",
-    "source_excerpt": "We require a phased delivery roadmap and clear implementation dependencies."
+    "source_excerpt": "The response must not introduce subjects, components, relationships, controls, products, or delivery activities that are absent from this RFP or an explicitly reviewed response decision.",
+    "source_fragment_ids": [
+      "FRAG-00005"
+    ],
+    "confidence": "high",
+    "client_requirement_id": null,
+    "mandatory": true,
+    "response_expected": "A response containing only source-supported or explicitly reviewed content.",
+    "status": "active"
   }
 ]

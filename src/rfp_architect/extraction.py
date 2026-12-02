@@ -2,31 +2,148 @@ from __future__ import annotations
 
 import csv
 import json
+import multiprocessing
 import re
+import signal
+import threading
+import warnings
+import zipfile
+from contextlib import contextmanager
 from html import unescape
 from pathlib import Path
-from typing import Iterable
+from typing import Callable, Iterable, Iterator, TypeVar, cast
 
 from .models import (
-    CATEGORY_DEFINITIONS,
     DocumentRecord,
     MARKITDOWN_SUFFIXES,
-    NON_REQUIREMENT_HINTS,
-    PRIORITY_SIGNAL_PATTERNS,
-    REQUIREMENT_PATTERNS,
-    Requirement,
     TEXT_SUFFIXES,
 )
 
 LIST_PREFIX_PATTERN = re.compile(r"^(?:[-*+]\s+|\d+[.)]\s+|[a-zA-Z][.)]\s+)")
 TABLE_SEPARATOR_PATTERN = re.compile(r"^[\s|:-]+$")
+LABELLED_LINE_PATTERN = re.compile(r"^[^:]{1,80}:\s*\S")
+MAX_INPUT_BYTES = 32 * 1024 * 1024
+MAX_DOCUMENT_COUNT = 1000
+MAX_WORKSPACE_INPUT_BYTES = 256 * 1024 * 1024
+MAX_ARCHIVE_MEMBERS = 1000
+MAX_ARCHIVE_EXPANDED_BYTES = 64 * 1024 * 1024
+MAX_ARCHIVE_EXPANSION_RATIO = 100
+CONVERSION_TIMEOUT_SECONDS = 60.0
+MAX_EXTRACTED_CHARS = 32 * 1024 * 1024
+T = TypeVar("T")
+
+
+def _subprocess_call(
+    function: Callable[..., object],
+    args: tuple[object, ...],
+    result_connection: object,
+) -> None:
+    try:
+        result_connection.send(("ok", function(*args)))  # type: ignore[attr-defined]
+    except BaseException as exc:
+        result_connection.send(  # type: ignore[attr-defined]
+            ("error", f"{type(exc).__name__}: {exc}")
+        )
+    finally:
+        result_connection.close()  # type: ignore[attr-defined]
+
+
+def run_in_subprocess_with_timeout(
+    function: Callable[..., T],
+    args: tuple[object, ...],
+    timeout_seconds: float,
+) -> T:
+    """Run a picklable operation with a portable hard timeout."""
+    if timeout_seconds <= 0:
+        return function(*args)
+    context = multiprocessing.get_context("spawn")
+    result_connection, child_connection = context.Pipe(duplex=False)
+    process = context.Process(
+        target=_subprocess_call,
+        args=(function, args, child_connection),
+    )
+    process.start()
+    child_connection.close()
+    if not result_connection.poll(timeout_seconds):
+        process.terminate()
+        process.join()
+        result_connection.close()
+        raise TimeoutError("operation exceeded the time limit")
+    try:
+        status, payload = result_connection.recv()
+    except EOFError as exc:
+        exit_code = process.exitcode
+        process.join()
+        result_connection.close()
+        raise RuntimeError(f"subprocess exited without a result (exit code {exit_code})") from exc
+    process.join()
+    result_connection.close()
+    if status == "error":
+        raise RuntimeError(str(payload))
+    return cast(T, payload)
+
+
+def signal_time_limit_available() -> bool:
+    return (
+        hasattr(signal, "setitimer")
+        and hasattr(signal, "SIGALRM")
+        and threading.current_thread() is threading.main_thread()
+    )
+
+
+def _convert_markitdown_path(path_value: str) -> dict[str, str]:
+    with warnings.catch_warnings():
+        warnings.filterwarnings(
+            "ignore",
+            message="Couldn't find ffmpeg or avconv.*",
+            category=RuntimeWarning,
+        )
+        from markitdown import MarkItDown  # type: ignore
+
+    converter = MarkItDown(enable_plugins=False)
+    result = converter.convert_local(Path(path_value))
+    return {
+        "markdown": str(
+            getattr(result, "markdown", None)
+            or getattr(result, "text_content", None)
+            or ""
+        ).strip(),
+        "title": str(getattr(result, "title", "") or "").strip(),
+    }
+
+
+@contextmanager
+def conversion_time_limit(seconds: float) -> Iterator[None]:
+    if (
+        seconds <= 0
+        or not signal_time_limit_available()
+    ):
+        yield
+        return
+
+    def timeout_handler(_signum: int, _frame: object) -> None:
+        raise TimeoutError("document conversion exceeded the time limit")
+
+    previous_handler = signal.signal(signal.SIGALRM, timeout_handler)
+    signal.setitimer(signal.ITIMER_REAL, seconds)
+    try:
+        yield
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous_handler)
 
 
 class MarkItDownExtractor:
     def __init__(self) -> None:
         self._converter = None
         try:
-            from markitdown import MarkItDown  # type: ignore
+            with warnings.catch_warnings():
+                warnings.filterwarnings(
+                    "ignore",
+                    message="Couldn't find ffmpeg or avconv.*",
+                    category=RuntimeWarning,
+                )
+                from markitdown import MarkItDown  # type: ignore
         except Exception:
             MarkItDown = None  # type: ignore
 
@@ -44,19 +161,32 @@ class MarkItDownExtractor:
         if not self._converter:
             return None
         try:
-            result = self._converter.convert_local(path.resolve())
-            markdown = str(
-                getattr(result, "markdown", None)
-                or getattr(result, "text_content", None)
-                or ""
-            ).strip()
+            if signal_time_limit_available():
+                with conversion_time_limit(CONVERSION_TIMEOUT_SECONDS):
+                    result = self._converter.convert_local(path.resolve())
+                markdown = str(
+                    getattr(result, "markdown", None)
+                    or getattr(result, "text_content", None)
+                    or ""
+                ).strip()
+                title = str(getattr(result, "title", "") or "").strip()
+            else:
+                portable_result = run_in_subprocess_with_timeout(
+                    _convert_markitdown_path,
+                    (str(path.resolve()),),
+                    CONVERSION_TIMEOUT_SECONDS,
+                )
+                markdown = portable_result["markdown"]
+                title = portable_result["title"]
             if not markdown:
+                return None
+            if len(markdown) > MAX_EXTRACTED_CHARS:
                 return None
             document_json = {
                 "backend": "markitdown",
                 "conversion_api": "convert_local",
                 "plugins_enabled": False,
-                "title": str(getattr(result, "title", "") or "").strip(),
+                "title": title,
                 "source_path": str(path),
                 "markdown_char_count": len(markdown),
                 "text_preview": markdown[:1000],
@@ -78,10 +208,25 @@ def load_documents(raw_dir: Path) -> list[DocumentRecord]:
     extractor = MarkItDownExtractor()
     documents: list[DocumentRecord] = []
     resolved_raw_dir = raw_dir.resolve()
+    candidate_paths: list[Path] = []
+    aggregate_input_bytes = 0
 
-    for path in sorted(raw_dir.rglob("*")):
-        if not path.is_file():
+    for candidate in raw_dir.rglob("*"):
+        if not candidate.is_file():
             continue
+        candidate_paths.append(candidate)
+        if len(candidate_paths) > MAX_DOCUMENT_COUNT:
+            raise RuntimeError(
+                f"{raw_dir}: document count limit exceeded ({MAX_DOCUMENT_COUNT})."
+            )
+        if path_resolves_within(resolved_raw_dir, candidate):
+            aggregate_input_bytes += candidate.stat().st_size
+            if aggregate_input_bytes > MAX_WORKSPACE_INPUT_BYTES:
+                raise RuntimeError(
+                    f"{raw_dir}: aggregate input byte limit exceeded ({MAX_WORKSPACE_INPUT_BYTES})."
+                )
+
+    for path in sorted(candidate_paths):
         if not path_resolves_within(resolved_raw_dir, path):
             documents.append(
                 DocumentRecord(
@@ -96,31 +241,78 @@ def load_documents(raw_dir: Path) -> list[DocumentRecord]:
                 )
             )
             continue
+        if path.stat().st_size > MAX_INPUT_BYTES:
+            documents.append(
+                DocumentRecord(
+                    path=str(path),
+                    suffix=path.suffix.lower(),
+                    status="placeholder",
+                    content=f"File {path.name} exceeds the extraction byte limit and was skipped for safety.",
+                    extraction_method="extraction-limit",
+                )
+            )
+            continue
+        if path.suffix.lower() == ".zip":
+            archive_limit = archive_limit_reason(path)
+            if archive_limit:
+                documents.append(
+                    DocumentRecord(
+                        path=str(path),
+                        suffix=path.suffix.lower(),
+                        status="placeholder",
+                        content=f"File {path.name} exceeded the archive expansion limit: {archive_limit}.",
+                        extraction_method="extraction-limit",
+                    )
+                )
+                continue
         if is_sidecar_file(path):
             continue
 
         suffix = path.suffix.lower()
         if suffix in TEXT_SUFFIXES:
-            content = read_text_document(path)
+            content = read_text_document(path).strip()
+            if len(content) > MAX_EXTRACTED_CHARS:
+                documents.append(
+                    DocumentRecord(
+                        path=str(path),
+                        suffix=suffix,
+                        status="placeholder",
+                        content=f"File {path.name} exceeds the extracted character limit and was skipped for safety.",
+                        extraction_method="extraction-limit",
+                    )
+                )
+                continue
             documents.append(
                 DocumentRecord(
                     path=str(path),
                     suffix=suffix,
                     status="extracted",
-                    content=content.strip(),
+                    content=content,
                     extraction_method="native-text",
                 )
             )
             continue
 
-        sidecar = find_sidecar_text(path)
+        sidecar = find_sidecar_text(path, resolved_raw_dir)
         if sidecar:
+            sidecar_content = read_text_document(sidecar).strip()
+            if len(sidecar_content) > MAX_EXTRACTED_CHARS:
+                documents.append(
+                    DocumentRecord(
+                        path=str(path),
+                        suffix=suffix,
+                        status="placeholder",
+                        content=f"File {path.name} exceeds the extracted character limit and was skipped for safety.",
+                        extraction_method="extraction-limit",
+                    )
+                )
+                continue
             documents.append(
                 DocumentRecord(
                     path=str(path),
                     suffix=suffix,
                     status="extracted",
-                    content=read_text_document(sidecar).strip(),
+                    content=sidecar_content,
                     extraction_method="sidecar-text",
                 )
             )
@@ -173,14 +365,162 @@ def write_extracted_artifacts(documents: list[DocumentRecord], extracted_dir: Pa
             document.structured_artifact_path = str(structured_path)
 
 
+def build_source_fragments(documents: Iterable[DocumentRecord]) -> list[dict[str, object]]:
+    fragments: list[dict[str, object]] = []
+    counter = 1
+    for document in documents:
+        if document.status != "extracted":
+            continue
+        document_fragments = segment_document(document)
+        for fragment in document_fragments:
+            fragment["fragment_id"] = f"FRAG-{counter:05d}"
+            fragments.append(fragment)
+            counter += 1
+    return fragments
+
+
+def segment_document(document: DocumentRecord) -> list[dict[str, object]]:
+    fragments: list[dict[str, object]] = []
+    paragraph_lines: list[tuple[int, str]] = []
+    current_section = ""
+    table_headers: list[str] | None = None
+
+    def add_fragment(fragment_type: str, text: str, line_start: int, line_end: int, **extra: object) -> None:
+        fragments.append(
+            {
+                "document_path": document.path,
+                "artifact_path": document.artifact_path,
+                "fragment_type": fragment_type,
+                "section": current_section,
+                "line_start": line_start,
+                "line_end": line_end,
+                "text": text.strip(),
+                **extra,
+            }
+        )
+
+    def flush_paragraph() -> None:
+        if not paragraph_lines:
+            return
+        for fragment_text, line_start, line_end in split_reviewable_prose_lines(paragraph_lines):
+            add_fragment("paragraph", fragment_text, line_start, line_end)
+        paragraph_lines.clear()
+
+    for line_number, raw_line in enumerate(document.content.splitlines(), start=1):
+        line = raw_line.strip()
+        if not line:
+            flush_paragraph()
+            table_headers = None
+            continue
+
+        if line.startswith("#"):
+            flush_paragraph()
+            current_section = line.lstrip("#").strip()
+            add_fragment("heading", current_section, line_number, line_number)
+            table_headers = None
+            continue
+
+        table_cells = markdown_table_row(line)
+        if table_cells is not None:
+            flush_paragraph()
+            if TABLE_SEPARATOR_PATTERN.fullmatch(line):
+                continue
+            if table_headers is None:
+                table_headers = table_cells
+                continue
+            add_fragment(
+                "table_row",
+                " | ".join(table_cells),
+                line_number,
+                line_number,
+                table_headers=table_headers,
+                table_cells=table_cells,
+            )
+            continue
+
+        cleaned_list_item = strip_list_prefix(line)
+        if cleaned_list_item != line:
+            flush_paragraph()
+            add_fragment("list_item", cleaned_list_item, line_number, line_number)
+            table_headers = None
+            continue
+
+        if LABELLED_LINE_PATTERN.match(line):
+            flush_paragraph()
+            add_fragment("labelled_line", line, line_number, line_number)
+            table_headers = None
+            continue
+
+        paragraph_lines.append((line_number, line))
+        table_headers = None
+
+    flush_paragraph()
+    return fragments
+
+
+def markdown_table_row(line: str) -> list[str] | None:
+    if not line.startswith("|") or line.count("|") < 2:
+        return None
+    return [clean_requirement_text(cell) for cell in line.strip("|").split("|")]
+
+
+def split_reviewable_prose_lines(lines: list[tuple[int, str]]) -> list[tuple[str, int, int]]:
+    text_parts: list[str] = []
+    line_ranges: list[tuple[int, int, int]] = []
+    cursor = 0
+    for line_number, raw_line in lines:
+        line = re.sub(r"\s+", " ", raw_line).strip()
+        if not line:
+            continue
+        if text_parts:
+            cursor += 1
+        start = cursor
+        text_parts.append(line)
+        cursor += len(line)
+        line_ranges.append((start, cursor, line_number))
+
+    text = " ".join(text_parts)
+    if not text:
+        return []
+
+    def line_number_for(offset: int) -> int:
+        for start, end, line_number in line_ranges:
+            if start <= offset < end:
+                return line_number
+        return line_ranges[-1][2]
+
+    boundaries = [match.span() for match in re.finditer(r"(?<=[.!?;])\s+(?=\S)", text)]
+    slices: list[tuple[int, int]] = []
+    start = 0
+    for boundary_start, boundary_end in boundaries:
+        slices.append((start, boundary_start))
+        start = boundary_end
+    slices.append((start, len(text)))
+
+    fragments: list[tuple[str, int, int]] = []
+    for start, end in slices:
+        raw_fragment = text[start:end]
+        fragment = raw_fragment.strip()
+        if not fragment:
+            continue
+        leading = len(raw_fragment) - len(raw_fragment.lstrip())
+        trailing = len(raw_fragment) - len(raw_fragment.rstrip())
+        content_start = start + leading
+        content_end = end - trailing - 1
+        fragments.append((fragment, line_number_for(content_start), line_number_for(content_end)))
+    return fragments
+
+
 def is_sidecar_file(path: Path) -> bool:
     if path.suffix.lower() not in {".txt", ".md"}:
         return False
-    candidate = Path(str(path)[: -len(path.suffix)])
-    return candidate.suffix.lower() in MARKITDOWN_SUFFIXES and candidate.exists()
+    appended_source = Path(str(path)[: -len(path.suffix)])
+    if appended_source.suffix.lower() in MARKITDOWN_SUFFIXES and appended_source.is_file():
+        return True
+    return any(path.with_suffix(suffix).is_file() for suffix in MARKITDOWN_SUFFIXES)
 
 
-def find_sidecar_text(path: Path) -> Path | None:
+def find_sidecar_text(path: Path, raw_root: Path) -> Path | None:
     candidates = [
         Path(f"{path}.txt"),
         Path(f"{path}.md"),
@@ -188,8 +528,38 @@ def find_sidecar_text(path: Path) -> Path | None:
         path.with_suffix(".md"),
     ]
     for candidate in candidates:
-        if candidate.exists() and candidate.is_file():
+        if (
+            candidate.exists()
+            and candidate.is_file()
+            and path_resolves_within(raw_root, candidate)
+            and candidate.stat().st_size <= MAX_INPUT_BYTES
+        ):
             return candidate
+    return None
+
+
+def archive_limit_reason(path: Path) -> str | None:
+    try:
+        with zipfile.ZipFile(path) as archive:
+            members = archive.infolist()
+    except (OSError, zipfile.BadZipFile):
+        return "the archive is invalid"
+    if len(members) > MAX_ARCHIVE_MEMBERS:
+        return f"member count {len(members)} exceeds {MAX_ARCHIVE_MEMBERS}"
+    expanded_bytes = sum(member.file_size for member in members)
+    compressed_bytes = sum(member.compress_size for member in members)
+    if expanded_bytes > MAX_ARCHIVE_EXPANDED_BYTES:
+        return f"expanded bytes {expanded_bytes} exceed {MAX_ARCHIVE_EXPANDED_BYTES}"
+    if expanded_bytes > max(compressed_bytes, 1) * MAX_ARCHIVE_EXPANSION_RATIO:
+        return f"expansion ratio exceeds {MAX_ARCHIVE_EXPANSION_RATIO}:1"
+    for member in members:
+        member_path = Path(member.filename)
+        if member.flag_bits & 0x1:
+            return "encrypted members are not supported"
+        if member_path.is_absolute() or ".." in member_path.parts:
+            return "a member path escapes the archive root"
+        if member_path.suffix.lower() == ".zip":
+            return "nested archives are not supported"
     return None
 
 
@@ -261,112 +631,6 @@ def flatten_json(value: object, lines: list[str], prefix: str = "") -> None:
         lines.append(f"{prefix}: {value}")
 
 
-def extract_requirements(documents: Iterable[DocumentRecord]) -> list[Requirement]:
-    requirements: list[Requirement] = []
-    seen: set[tuple[str, str, str]] = set()
-    counter = 1
-    for document in documents:
-        if document.status != "extracted":
-            continue
-        for sentence in split_sentences(document.content):
-            normalized = normalize_sentence(sentence)
-            if not normalized:
-                continue
-            if is_requirement_sentence(normalized):
-                category = categorize_sentence(sentence)
-                key = ("explicit", category, normalized)
-                if key not in seen:
-                    seen.add(key)
-                    requirements.append(
-                        Requirement(
-                            req_id=f"REQ-{counter:03d}",
-                            kind="explicit",
-                            category=category,
-                            text=sentence.strip(),
-                            source_path=document.path,
-                            source_excerpt=sentence.strip(),
-                        )
-                    )
-                    counter += 1
-            if not is_priority_signal_sentence(normalized):
-                continue
-            for category in infer_priority_categories(sentence):
-                key = ("implied", category, normalized)
-                if key in seen:
-                    continue
-                seen.add(key)
-                requirements.append(
-                    Requirement(
-                        req_id=f"REQ-{counter:03d}",
-                        kind="implied",
-                        category=category,
-                        text=sentence.strip(),
-                        source_path=document.path,
-                        source_excerpt=sentence.strip(),
-                    )
-                )
-                counter += 1
-    return requirements
-
-
-def split_sentences(text: str) -> list[str]:
-    segments: list[str] = []
-    paragraph_lines: list[str] = []
-
-    def flush_paragraph() -> None:
-        if not paragraph_lines:
-            return
-        paragraph = " ".join(line.strip() for line in paragraph_lines if line.strip())
-        paragraph_lines.clear()
-        for chunk in split_prose(paragraph):
-            if chunk:
-                segments.append(chunk)
-
-    for raw_line in text.splitlines():
-        line = raw_line.strip()
-        if not line:
-            flush_paragraph()
-            continue
-
-        table_cells = markdown_table_cells(line)
-        if table_cells is not None:
-            flush_paragraph()
-            segments.extend(table_cells)
-            continue
-
-        cleaned_list_item = strip_list_prefix(line)
-        if cleaned_list_item != line:
-            flush_paragraph()
-            segments.append(cleaned_list_item)
-            continue
-
-        if is_heading_line(line):
-            flush_paragraph()
-            continue
-
-        paragraph_lines.append(line)
-
-    flush_paragraph()
-    return [segment for segment in (clean_requirement_text(item) for item in segments) if segment]
-
-
-def split_prose(text: str) -> list[str]:
-    cleaned = re.sub(r"\s+", " ", text).strip()
-    if not cleaned:
-        return []
-    return [chunk.strip() for chunk in re.split(r"(?<=[.!?;])\s+", cleaned) if chunk.strip()]
-
-
-def markdown_table_cells(line: str) -> list[str] | None:
-    if not line.startswith("|") or line.count("|") < 2:
-        return None
-    if TABLE_SEPARATOR_PATTERN.fullmatch(line):
-        return []
-    cells = [clean_requirement_text(cell) for cell in line.strip("|").split("|")]
-    filtered = [cell for cell in cells if cell and cell.lower() not in {"area", "requirement"}]
-    return filtered
-
-
 def strip_list_prefix(text: str) -> str:
     return LIST_PREFIX_PATTERN.sub("", text).strip()
 
@@ -377,53 +641,6 @@ def clean_requirement_text(text: str) -> str:
     return cleaned
 
 
-def is_heading_line(text: str) -> bool:
-    if text.startswith("#"):
-        return True
-    return (
-        len(text.split()) <= 6
-        and not is_requirement_sentence(normalize_sentence(text))
-        and not text.endswith((".", "!", "?", ";"))
-    )
-
-
-def normalize_sentence(sentence: str) -> str:
-    return re.sub(r"\s+", " ", sentence.strip().lower())
-
-
 def slugify_source_name(name: str) -> str:
     slug = re.sub(r"[^a-zA-Z0-9]+", "-", name).strip("-").lower()
     return slug or "document"
-
-
-def is_requirement_sentence(sentence: str) -> bool:
-    if any(hint in sentence for hint in NON_REQUIREMENT_HINTS):
-        return False
-    return any(re.search(pattern, sentence, flags=re.IGNORECASE) for pattern in REQUIREMENT_PATTERNS)
-
-
-def categorize_sentence(sentence: str) -> str:
-    lowered = sentence.lower()
-    scores: dict[str, int] = {}
-    for definition in CATEGORY_DEFINITIONS:
-        matches = sum(1 for token in definition["keywords"] if token in lowered)
-        if matches:
-            scores[definition["name"]] = matches
-    if not scores:
-        return "general"
-    priority = ["architecture", "integration", "security", "dependency", "delivery", "governance", "migration", "general"]
-    return max(scores, key=lambda name: (scores[name], -priority.index(name) if name in priority else -999))
-
-
-def is_priority_signal_sentence(sentence: str) -> bool:
-    return any(re.search(pattern, sentence, flags=re.IGNORECASE) for pattern in PRIORITY_SIGNAL_PATTERNS)
-
-
-def infer_priority_categories(sentence: str) -> list[str]:
-    lowered = sentence.lower()
-    categories = [definition["name"] for definition in CATEGORY_DEFINITIONS if any(token in lowered for token in definition["keywords"])]
-    if not categories:
-        return ["architecture"]
-    if "architecture" not in categories and any(token in lowered for token in ("resilience", "future acquisition", "future acquisitions", "scalability", "onboarding", "24x7")):
-        categories.append("architecture")
-    return list(dict.fromkeys(categories))

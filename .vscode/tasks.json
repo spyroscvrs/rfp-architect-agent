@@ -3,170 +3,82 @@
   "tasks": [
     {
       "label": "RFP Architect: Doctor / Create Workspace",
-      "type": "shell",
-      "command": "python3",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
       "args": ["-m", "rfp_architect", "doctor", "${input:workspacePath}", "--json"],
-      "options": {
-        "env": {
-          "PYTHONPATH": "${workspaceFolder}/src"
-        }
-      },
-      "windows": {
-        "command": "py",
-        "args": ["-3", "-m", "rfp_architect", "doctor", "${input:workspacePath}", "--json"],
-        "options": {
-          "env": {
-            "PYTHONPATH": "${workspaceFolder}\\src"
-          }
-        }
-      },
+      "options": {"env": {"PYTHONPATH": "${workspaceFolder}/src"}},
       "problemMatcher": []
     },
     {
       "label": "RFP Architect: Analyze / Phase 1",
-      "type": "shell",
-      "command": "python3",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
       "args": ["-m", "rfp_architect", "analyze", "${input:workspacePath}", "--title", "${input:workspaceTitle}"],
-      "options": {
-        "env": {
-          "PYTHONPATH": "${workspaceFolder}/src"
-        }
-      },
-      "windows": {
-        "command": "py",
-        "args": ["-3", "-m", "rfp_architect", "analyze", "${input:workspacePath}", "--title", "${input:workspaceTitle}"],
-        "options": {
-          "env": {
-            "PYTHONPATH": "${workspaceFolder}\\src"
-          }
-        }
-      },
+      "options": {"env": {"PYTHONPATH": "${workspaceFolder}/src"}},
       "problemMatcher": []
     },
     {
       "label": "RFP Architect: Approve Current Phase",
-      "type": "shell",
-      "command": "python3",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
       "args": ["-m", "rfp_architect", "approve-phase", "${input:workspacePath}"],
-      "options": {
-        "env": {
-          "PYTHONPATH": "${workspaceFolder}/src"
-        }
-      },
-      "windows": {
-        "command": "py",
-        "args": ["-3", "-m", "rfp_architect", "approve-phase", "${input:workspacePath}"],
-        "options": {
-          "env": {
-            "PYTHONPATH": "${workspaceFolder}\\src"
-          }
-        }
-      },
+      "options": {"env": {"PYTHONPATH": "${workspaceFolder}/src"}},
       "problemMatcher": []
     },
     {
       "label": "RFP Architect: Run Phase 2",
-      "type": "shell",
-      "command": "python3",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
       "args": ["-m", "rfp_architect", "run-phase", "${input:workspacePath}", "phase_2_requirement_framing"],
-      "options": {
-        "env": {
-          "PYTHONPATH": "${workspaceFolder}/src"
-        }
-      },
-      "windows": {
-        "command": "py",
-        "args": ["-3", "-m", "rfp_architect", "run-phase", "${input:workspacePath}", "phase_2_requirement_framing"],
-        "options": {
-          "env": {
-            "PYTHONPATH": "${workspaceFolder}\\src"
-          }
-        }
-      },
+      "options": {"env": {"PYTHONPATH": "${workspaceFolder}/src"}},
       "problemMatcher": []
     },
     {
       "label": "RFP Architect: Run Phase 3",
-      "type": "shell",
-      "command": "python3",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
       "args": ["-m", "rfp_architect", "run-phase", "${input:workspacePath}", "phase_3_assumptions"],
-      "options": {
-        "env": {
-          "PYTHONPATH": "${workspaceFolder}/src"
-        }
-      },
-      "windows": {
-        "command": "py",
-        "args": ["-3", "-m", "rfp_architect", "run-phase", "${input:workspacePath}", "phase_3_assumptions"],
-        "options": {
-          "env": {
-            "PYTHONPATH": "${workspaceFolder}\\src"
-          }
-        }
-      },
+      "options": {"env": {"PYTHONPATH": "${workspaceFolder}/src"}},
       "problemMatcher": []
     },
     {
       "label": "RFP Architect: Run Phase 4",
-      "type": "shell",
-      "command": "python3",
-      "args": ["-m", "rfp_architect", "run-phase", "${input:workspacePath}", "phase_4_storyboard_and_slides"],
-      "options": {
-        "env": {
-          "PYTHONPATH": "${workspaceFolder}/src"
-        }
-      },
-      "windows": {
-        "command": "py",
-        "args": ["-3", "-m", "rfp_architect", "run-phase", "${input:workspacePath}", "phase_4_storyboard_and_slides"],
-        "options": {
-          "env": {
-            "PYTHONPATH": "${workspaceFolder}\\src"
-          }
-        }
-      },
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": ["-m", "rfp_architect", "run-phase", "${input:workspacePath}", "phase_4_slide_strategy_and_drafting"],
+      "options": {"env": {"PYTHONPATH": "${workspaceFolder}/src"}},
       "problemMatcher": []
     },
     {
       "label": "RFP Architect: Run Phase 5",
-      "type": "shell",
-      "command": "python3",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
       "args": ["-m", "rfp_architect", "run-phase", "${input:workspacePath}", "phase_5_visuals_and_diagrams"],
-      "options": {
-        "env": {
-          "PYTHONPATH": "${workspaceFolder}/src"
-        }
-      },
-      "windows": {
-        "command": "py",
-        "args": ["-3", "-m", "rfp_architect", "run-phase", "${input:workspacePath}", "phase_5_visuals_and_diagrams"],
-        "options": {
-          "env": {
-            "PYTHONPATH": "${workspaceFolder}\\src"
-          }
-        }
-      },
+      "options": {"env": {"PYTHONPATH": "${workspaceFolder}/src"}},
       "problemMatcher": []
     },
     {
-      "label": "RFP Architect: Run Phase 6",
-      "type": "shell",
-      "command": "python3",
+      "label": "RFP Architect: Run Phase 6 / Final Review",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
       "args": ["-m", "rfp_architect", "run-phase", "${input:workspacePath}", "phase_6_red_team_and_revision"],
-      "options": {
-        "env": {
-          "PYTHONPATH": "${workspaceFolder}/src"
-        }
-      },
-      "windows": {
-        "command": "py",
-        "args": ["-3", "-m", "rfp_architect", "run-phase", "${input:workspacePath}", "phase_6_red_team_and_revision"],
-        "options": {
-          "env": {
-            "PYTHONPATH": "${workspaceFolder}\\src"
-          }
-        }
-      },
+      "options": {"env": {"PYTHONPATH": "${workspaceFolder}/src"}},
+      "problemMatcher": []
+    },
+    {
+      "label": "RFP Architect: Reopen Approved Phase",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": ["-m", "rfp_architect", "reopen-phase", "${input:workspacePath}", "${input:reopenPhase}"],
+      "options": {"env": {"PYTHONPATH": "${workspaceFolder}/src"}},
+      "problemMatcher": []
+    },
+    {
+      "label": "RFP Architect: Print Final Review Digest",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": ["-m", "rfp_architect", "review-digest", "${input:workspacePath}"],
+      "options": {"env": {"PYTHONPATH": "${workspaceFolder}/src"}},
       "problemMatcher": []
     }
   ],
@@ -182,6 +94,18 @@
       "type": "promptString",
       "description": "RFP title",
       "default": "Sample RFP"
+    },
+    {
+      "id": "reopenPhase",
+      "type": "pickString",
+      "description": "Approved phase to invalidate and rerun",
+      "options": [
+        "phase_2_requirement_framing",
+        "phase_3_assumptions",
+        "phase_4_slide_strategy_and_drafting",
+        "phase_5_visuals_and_diagrams"
+      ],
+      "default": "phase_4_slide_strategy_and_drafting"
     }
   ]
 }

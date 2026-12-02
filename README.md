@@ -1,250 +1,130 @@
 # RFP Architect
 
 <p align="center">
-  <img src="https://img.shields.io/badge/python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.10+" />
-  <img src="https://img.shields.io/badge/workflow-runtime--enforced-6D28D9?style=for-the-badge" alt="Runtime enforced workflow" />
-  <img src="https://img.shields.io/badge/editor-VS%20Code%20%2B%20Copilot-007ACC?style=for-the-badge&logo=visualstudiocode&logoColor=white" alt="VS Code and GitHub Copilot" />
-  <img src="https://img.shields.io/badge/extraction-evidence--first-059669?style=for-the-badge" alt="Evidence first" />
+  <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+">
+  <img src="https://img.shields.io/badge/Workflow-6%20Phases-6D28D9?style=flat-square" alt="Six-phase workflow">
+  <img src="https://img.shields.io/badge/Editor-VS%20Code-007ACC?style=flat-square&logo=visualstudiocode&logoColor=white" alt="VS Code">
+  <img src="https://img.shields.io/badge/Platforms-macOS%20%7C%20Linux%20%7C%20Windows-059669?style=flat-square" alt="Cross-platform">
 </p>
 
 <p align="center">
-  Local, evidence-first RFP response toolkit for architecture-led proposal teams that want hard workflow gates, traceable evidence, and proposal artifacts created in the right order.
+  <strong>A local, evidence-first RFP response toolkit.</strong><br>
+  Turn source documents into a traceable, reviewed proposal using VS Code and GitHub Copilot.
 </p>
 
+## What it does
+
+- Extracts and reviews evidence from RFP documents.
+- Requires an approved response decision for every active requirement.
+- Produces assumptions, slides, optional diagrams, coverage, and final review artifacts.
+- Enforces phase order, approval gates, provenance, and change detection.
+- Stays domain-neutral: the RFP and reviewed decisions define the content.
+
+## How it works
+
 ```mermaid
-flowchart TB
-    subgraph A[VS Code operator flow]
-        A1[GitHub Copilot\nprompts + chat]
-        A2[VS Code tasks\ndoctor / analyze / approve-phase / run-phase]
-        A1 --> A2
-    end
+flowchart LR
+    A[Source documents] --> B[1. Extract evidence]
+    B --> C[2. Frame requirements]
+    C --> D[3. Approve responses<br/>and assumptions]
+    D --> E[4. Draft slides]
+    E --> F[5. Decide visuals<br/>and diagrams]
+    F --> G[6. Coverage and<br/>final review]
+    G --> H[Reviewed response pack]
 
-    subgraph B[Client workspace]
-        B1[inputs/raw\nclient documents]
-        B2[working/extracted\nmarkdown + JSON evidence]
-        B3[outputs/review\nextraction review + workflow-status.json]
-        B4[outputs/architecture-model.json\nshared structured contract]
-        B5[outputs/*\nrequirements, assumptions, slides, diagrams, coverage]
-    end
-
-    R[RFP Architect runtime]
-
-    A2 --> R
-    B1 --> R
-    R --> B2
-    R --> B3
-    B2 --> B4
-    B3 -. phase approvals unlock next step .-> A2
-    R --> B4
-    B4 --> B5
+    I[RFP Architect] -. orchestrates .-> B
+    I -. gates .-> C
+    I -. gates .-> D
+    I -. gates .-> E
+    I -. gates .-> F
+    I -. gates .-> G
 ```
 
-## Why this repo exists
+`RFP Architect` is the sole orchestrator. Focused specialists perform each review without sharing ownership. Structured files remain authoritative; deterministic code validates extraction, traceability, completeness, and workflow gates.
 
-Most RFP copilots fail in the same predictable ways: they jump from raw documents to polished slides too early, blur evidence with assumptions, and create a fake sense of progress by generating everything at once.
+## Quick start
 
-RFP Architect takes the opposite approach:
-
-- extract evidence first
-- review the extraction before drafting
-- require explicit approval between phases
-- create outputs phase by phase, not all at once
-- keep the process inside VS Code + GitHub Copilot instead of inventing a separate model stack
-
-## How the repo works
-
-The repository has four core layers:
-
-1. Operator surface
-   - VS Code tasks in `.vscode/tasks.json`
-   - Copilot prompt files in `.github/prompts/`
-   - specialist personas in `agents/`
-   - clickable phase controls for the main runtime actions
-
-2. Runtime control plane
-   - `doctor` creates or verifies the client workspace
-   - `analyze` runs Phase 1 only
-   - `approve-phase` unlocks the next phase
-   - `run-phase` creates artifacts for exactly one approved phase
-
-3. Evidence and state
-   - raw client documents live under `inputs/raw/`
-   - extracted markdown and structured artifacts live under `working/extracted/`
-   - `outputs/review/workflow-status.json` is the phase gate and source of truth
-   - `outputs/architecture-model.json` becomes the structured contract for later phases
-
-4. Proposal outputs
-   - requirements, assumptions, storyboard, slide draft, visual plan, diagrams, coverage matrix, and red-team findings are created incrementally as phases progress
-
-## Phase map
-
-| Phase | What it does | Command | Main outputs |
-| --- | --- | --- | --- |
-| Phase 1 | Prepare workspace evidence and review bundle | `python3 -m rfp_architect analyze <workspace> --title "..."` | `working/extracted/*`, `outputs/review/*` |
-| Phase 2 | Turn extracted evidence into requirement framing | `python3 -m rfp_architect run-phase <workspace> phase_2_requirement_framing` | `outputs/requirements.md`, `outputs/traceability.json`, `outputs/architecture-model.json` |
-| Phase 3 | Generate protective assumptions | `python3 -m rfp_architect run-phase <workspace> phase_3_assumptions` | `outputs/assumptions.md` |
-| Phase 4 | Build storyboard and slide draft | `python3 -m rfp_architect run-phase <workspace> phase_4_storyboard_and_slides` | `outputs/slide-pack.md` |
-| Phase 5 | Create the visual plan and Mermaid diagram set | `python3 -m rfp_architect run-phase <workspace> phase_5_visuals_and_diagrams` | `outputs/visual-plan.md`, `outputs/diagrams/*` |
-| Phase 6 | Run coverage, red-team, and final revision pass | `python3 -m rfp_architect run-phase <workspace> phase_6_red_team_and_revision` | `outputs/coverage-matrix.md`, `outputs/review/red-team-findings.md`, refreshed visuals/slides |
-
-Every phase after Phase 1 is gated by:
+### macOS / Linux
 
 ```bash
-python3 -m rfp_architect approve-phase <workspace>
-```
-
-## Architecture in one minute
-
-### 1. Workspace creation is intentional
-
-`doctor` is the only workspace creation step. It builds the expected folder layout and writes `config/project.yaml`.
-
-### 2. Extraction is evidence-first
-
-Phase 1 reads client files from `inputs/raw/` using three routes:
-
-- native text readers for `.txt`, `.md`, `.csv`, `.json`, `.yaml`, `.html`, `.vtt`
-- MarkItDown for binary and Office-style inputs such as `.pdf`, `.docx`, `.pptx`, `.xlsx`, `.png`, `.jpg`, `.xml`, `.zip`
-- reviewed sidecar fallback files like `document.pdf.txt` or `document.pdf.md`
-
-### 3. The runtime enforces order
-
-`workflow-status.json` records:
-
-- current phase
-- next phase
-- approved phases
-- completed phases
-- active specialist role
-- allowed actions
-
-That means the workflow is not just documented; it is enforced.
-
-### 4. Later phases work from a structured contract
-
-Phase 2 writes `outputs/architecture-model.json`, which becomes the shared model for later phases:
-
-- systems
-- integrations
-- environments
-- controls
-- dependencies
-- assumptions
-- slides
-- diagram specs
-
-That keeps assumptions, slides, diagrams, and coverage aligned to the same approved model.
-
-## Quickstart
-
-```bash
-git clone <your-repo-url>
+git clone https://github.com/spyroscvrs/rfp-architect-agent.git
 cd rfp-architect-agent
 python3 -m venv .venv
 source .venv/bin/activate
-python3 -m pip install -e .
-export PYTHONPATH="$PWD/src"
+python -m pip install -e .
 code .
 ```
 
-Create a workspace:
+### Windows PowerShell
+
+```powershell
+git clone https://github.com/spyroscvrs/rfp-architect-agent.git
+cd rfp-architect-agent
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e .
+code .
+```
+
+## Run an RFP
 
 ```bash
-python3 -m rfp_architect doctor ./workspaces/acme-rfp
+# Create a workspace
+python -m rfp_architect doctor ./workspaces/client-rfp
+
+# Add source files to workspaces/client-rfp/inputs/raw, then run Phase 1
+python -m rfp_architect analyze ./workspaces/client-rfp --title "Client RFP"
 ```
 
-Drop client files into:
-
-```text
-workspaces/acme-rfp/inputs/raw/
-```
-
-Run Phase 1:
+Continue with the matching Copilot **prompt files** in `.github/prompts/`. VS Code tasks provide **clickable phase controls** for the same commands.
 
 ```bash
-python3 -m rfp_architect analyze ./workspaces/acme-rfp --title "Acme RFP"
+# Approve the completed phase
+python -m rfp_architect approve-phase ./workspaces/client-rfp
+
+# Run the unlocked phase
+python -m rfp_architect run-phase ./workspaces/client-rfp phase_2_requirement_framing
 ```
 
-Then continue phase by phase from VS Code tasks or the CLI.
+> **Complete one major phase, stop, approve it, then unlock the next phase.**
 
-Rule of thumb: complete one major phase, stop, approve it, then unlock the next phase.
-
-## Workspace layout
-
-```text
-workspaces/<client>/
-  inputs/
-    raw/
-    notes/
-  working/
-    extracted/
-  outputs/
-    diagrams/
-    review/
-  config/
-    project.yaml
-```
-
-## Specialist system
-
-The repo ships a front-door persona plus focused specialists for each stage of the response lifecycle:
-
-- Atlas — workflow conductor
-- Scribe — requirements analyst
-- Signal — implied requirements analyst
-- Shield — assumptions guardian
-- Arc — storyboard architect
-- Forge — slide strategist
-- Lens — visual strategist
-- Vector — diagram architect
-- Ledger — coverage mapper
-- Anvil — response red team
-- Beacon — red-flag auditor
-
-The runtime also records the active phase and specialist role in `workflow-status.json`, so the human operator can always see where the pack stands.
-
-## Repo map
-
-```text
-src/rfp_architect/               runtime, extraction, workflow, architecture model logic
-agents/                          front-door and specialist personas
-.github/prompts/                 phase-specific prompt files for Copilot
-.github/copilot-instructions.md  always-on repo rules for Copilot
-.vscode/tasks.json               clickable VS Code controls for each phase
-tests/                           automated coverage of extraction and gated runtime flow
-examples/sample-client-rfp/      sample workspace and generated outputs
-```
-
-## Design principles
-
-- Evidence before drafting
-- Runtime enforcement over prompt-only hope
-- Architecture-led outputs over generic proposal filler
-- Markdown and JSON artifacts that remain inspectable in Git
-- Editor-native usage with model choice handled by GitHub Copilot, not by repo-local provider wiring
-
-## Example output trail
-
-A normal run produces artifacts in this order:
-
-1. extraction review bundle
-2. requirements + traceability + architecture model
-3. assumptions
-4. storyboard and slide pack
-5. visual plan and diagrams
-6. coverage matrix and red-team findings
-
-See `examples/sample-client-rfp/` for a full sample workspace.
-
-## Notes and limitations
-
-- This repo is optimized for teams working in VS Code with GitHub Copilot.
-- It does not rely on repo-local provider configuration; model choice stays in the editor.
-- It uses MarkItDown as an internal extraction dependency for binary and Office documents.
-- Mermaid diagram artifacts are markdown-first and use plain-text labels only.
-
-## Run tests
+If a reviewed artifact needs correction:
 
 ```bash
-PYTHONPATH=src pytest
+python -m rfp_architect reopen-phase ./workspaces/client-rfp phase_4_slide_strategy_and_drafting
+```
+
+## Six-phase workflow
+
+| Phase | Purpose | Primary result |
+|---|---|---|
+| 1 | Extract and review source evidence | Evidence bundle |
+| 2 | Classify fragments and approve requirements | Requirements and traceability |
+| 3 | Approve response decisions and assumptions | Reviewed response model |
+| 4 | Author the response storyline | Slide pack |
+| 5 | Decide and implement justified visuals | Visual plan and optional diagrams |
+| 6 | Verify coverage and run final reviews | Review-ready response pack |
+
+## Main outputs
+
+```text
+outputs/
+├── technical-requirements.json
+├── response-model.json
+├── requirements.md
+├── assumptions.md
+├── slide-pack.md
+├── visual-plan.md
+├── coverage-matrix.md
+├── diagrams/
+└── review/
+```
+
+A complete synthetic example is available in [`examples/sample-client-rfp`](examples/sample-client-rfp).
+
+## Verify
+
+```bash
+PYTHONPATH=src python -m unittest discover -s tests -v
+python -m compileall -q src tests
 ```

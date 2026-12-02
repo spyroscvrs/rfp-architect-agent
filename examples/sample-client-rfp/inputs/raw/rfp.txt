@@ -1,5 +1,7 @@
-The vendor must provide a target-state solution architecture.
-The solution should integrate with the client's ERP and CRM platforms through available APIs.
-The proposed platform must support role-based access control and audit logging.
-We require a phased delivery roadmap and clear implementation dependencies.
-The response will be delivered as a presentation.
+# Domain-neutral sample RFP
+
+Requirement R1: Explain how outcome A will be achieved.
+Requirement R2: Explain how outcome B will be achieved.
+Requirement R3: Identify any unresolved information that prevents a firm response.
+
+The response must not introduce subjects, components, relationships, controls, products, or delivery activities that are absent from this RFP or an explicitly reviewed response decision.

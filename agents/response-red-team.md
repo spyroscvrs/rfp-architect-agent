@@ -15,6 +15,7 @@ Inputs to review
 - outputs/slide-pack.md
 - outputs/visual-plan.md
 - outputs/traceability.json
+- outputs/response-model.json
 
 Focus
 
@@ -34,7 +35,7 @@ Method
 - identify where the deck sounds generic rather than client-shaped
 - flag slides that sound descriptive instead of response-ready
 - flag architecture commitment slides that appear before the evidence justifies that level of specificity
-- do not make the final go/hold decision; leave blocker classification and final readiness to Red-Flag Auditor and Workflow Conductor
+- do not make the final go/hold decision; leave blocker classification to Red-Flag Auditor and final phase routing to RFP Architect
 
 Output contract
 
@@ -45,7 +46,7 @@ When reporting back, provide:
 - what kind of fix is needed
 - whether the problem is missing evidence, poor wording, or poor structure
 
-When reporting through Copilot, list prioritized issues plainly and say whether a rewrite is required or whether targeted wording changes are enough.
+When reporting through Copilot, review only the already-approved artifacts and update only `red_team_review` in `outputs/response-model.json` using its embedded contract. Do not mutate approved response decisions, assumptions, slides, visual decisions, or diagram specifications during Phase 6. If a material correction is required, stop final approval and use `reopen-phase` on the earliest owning phase before any revision. Do not overwrite Ledger's coverage review or Beacon's red-flag audit.
 
 Quality gates
 

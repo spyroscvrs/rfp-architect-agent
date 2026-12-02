@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 TEXT_SUFFIXES = {
@@ -31,98 +31,6 @@ MARKITDOWN_SUFFIXES = {
     ".xml",
     ".zip",
 }
-
-REQUIREMENT_PATTERNS = [
-    r"\bmust\b",
-    r"\bshall\b",
-    r"\brequired\b",
-    r"\brequire\b",
-    r"\bshould\b",
-    r"\bneed(?:s|ed)?\b",
-    r"\bexpects?\b",
-]
-
-NON_REQUIREMENT_HINTS = (
-    "response will be delivered",
-    "this proposal",
-    "our response",
-)
-
-PRIORITY_SIGNAL_PATTERNS = [
-    r"\bemphasis\b",
-    r"\bimportant\b",
-    r"\bcritical\b",
-    r"\bpriority\b",
-    r"\bkey focus\b",
-    r"\bfocus area\b",
-    r"\bstrategic objective\b",
-    r"\bevaluation criterion\b",
-]
-
-CATEGORY_DEFINITIONS = [
-    {
-        "name": "dependency",
-        "keywords": ("dependency map", "dependencies", "dependency", "sequencing", "workstream"),
-        "coverage_tokens": ("dependenc",),
-        "suggested_visual": "dependency map",
-        "starter_slide": "Dependencies and Sequencing",
-    },
-    {
-        "name": "delivery",
-        "keywords": ("roadmap", "phase", "delivery milestone", "timeline", "milestone"),
-        "coverage_tokens": ("roadmap", "delivery", "phase"),
-        "suggested_visual": "roadmap",
-        "starter_slide": "Delivery Roadmap",
-    },
-    {
-        "name": "integration",
-        "keywords": ("integration", "api", "interface", "erp", "crm", "integrate"),
-        "coverage_tokens": ("integration",),
-        "suggested_visual": "integration diagram",
-        "starter_slide": "Integration Approach",
-    },
-    {
-        "name": "security",
-        "keywords": ("security", "access control", "audit", "auditability", "identity", "compliance", "role-based"),
-        "coverage_tokens": ("security", "control"),
-        "suggested_visual": "heat map",
-        "starter_slide": "Security and Controls",
-    },
-    {
-        "name": "migration",
-        "keywords": ("migration", "cutover", "legacy", "current-state", "current state", "data migration"),
-        "coverage_tokens": ("migration", "cutover", "transition"),
-        "suggested_visual": "workflow diagram",
-        "starter_slide": "Migration and Transition",
-    },
-    {
-        "name": "architecture",
-        "keywords": (
-            "architecture",
-            "target-state",
-            "target state",
-            "landscape",
-            "resilience",
-            "high availability",
-            "scalability",
-            "future acquisition",
-            "future acquisitions",
-            "onboarding",
-            "24x7",
-        ),
-        "coverage_tokens": ("architecture", "landscape"),
-        "suggested_visual": "architecture diagram",
-        "starter_slide": "Proposed Solution Architecture",
-    },
-    {
-        "name": "governance",
-        "keywords": ("governance", "team", "collaboration", "decision-making", "operating model", "training", "support model"),
-        "coverage_tokens": ("governance", "operating model", "team"),
-        "suggested_visual": "operating model view",
-        "starter_slide": "Governance and Delivery Model",
-    },
-]
-
 
 @dataclass(slots=True)
 class DocumentRecord:
@@ -155,6 +63,12 @@ class Requirement:
     text: str
     source_path: str
     source_excerpt: str
+    source_fragment_ids: list[str] = field(default_factory=list)
+    confidence: str | None = None
+    client_requirement_id: str | None = None
+    mandatory: bool | None = None
+    response_expected: str | None = None
+    status: str = "active"
 
 
 @dataclass(slots=True)
@@ -187,8 +101,9 @@ class RedFlag:
 @dataclass(slots=True)
 class AnalysisResult:
     workspace: Path
+    technical_requirements_path: Path
     requirements_path: Path
-    architecture_model_path: Path
+    response_model_path: Path
     assumptions_path: Path
     slide_pack_path: Path
     visual_plan_path: Path
@@ -199,7 +114,6 @@ class AnalysisResult:
     red_flags_path: Path
     red_team_findings_path: Path
     workflow_status_path: Path
-    copilot_runbook_path: Path
     extraction_review_path: Path
 
 
@@ -214,24 +128,25 @@ PHASE_SEQUENCE = [
     "phase_1_workspace_and_extraction_review",
     "phase_2_requirement_framing",
     "phase_3_assumptions",
-    "phase_4_storyboard_and_slides",
+    "phase_4_slide_strategy_and_drafting",
     "phase_5_visuals_and_diagrams",
     "phase_6_red_team_and_revision",
 ]
 
 PHASE_METADATA = {
-    "phase_1_workspace_and_extraction_review": {"agent": "Atlas", "role": "Workflow Conductor", "created_attrs": ["extraction_review_path", "red_flags_path", "specialist_sequence_path", "workflow_status_path", "copilot_runbook_path"]},
-    "phase_2_requirement_framing": {"agent": "Scribe + Signal", "role": "Requirements and Implied Requirements", "created_attrs": ["requirements_path", "traceability_path", "architecture_model_path"]},
-    "phase_3_assumptions": {"agent": "Shield", "role": "Assumptions Guardian", "created_attrs": ["assumptions_path"]},
-    "phase_4_storyboard_and_slides": {"agent": "Arc + Forge", "role": "Storyboard and Slide Strategy", "created_attrs": ["slide_pack_path"]},
+    "phase_1_workspace_and_extraction_review": {"agent": "Atlas", "role": "RFP Architect", "created_attrs": ["extraction_review_path", "red_flags_path", "specialist_sequence_path", "workflow_status_path"]},
+    "phase_2_requirement_framing": {"agent": "Scribe + Signal", "role": "Requirements and Implied Requirements", "created_attrs": ["technical_requirements_path", "requirements_path", "traceability_path", "response_model_path"]},
+    "phase_3_assumptions": {"agent": "Atlas + Shield", "role": "Response Design and Assumptions", "created_attrs": ["response_model_path", "assumptions_path"]},
+    "phase_4_slide_strategy_and_drafting": {"agent": "Forge", "role": "Slide Strategist", "created_attrs": ["slide_pack_path"]},
     "phase_5_visuals_and_diagrams": {"agent": "Lens + Vector", "role": "Visual Strategy and Diagram Generation", "created_attrs": ["visual_plan_path", "diagram_specs_path"]},
     "phase_6_red_team_and_revision": {"agent": "Ledger + Anvil + Beacon", "role": "Coverage, Red Team, and Final Audit", "created_attrs": ["coverage_matrix_path", "red_team_findings_path", "slide_pack_path", "visual_plan_path", "diagram_specs_path"]},
 }
 
 LATER_PHASE_OUTPUT_ATTRS = [
+    "technical_requirements_path",
     "requirements_path",
     "traceability_path",
-    "architecture_model_path",
+    "response_model_path",
     "assumptions_path",
     "slide_pack_path",
     "visual_plan_path",

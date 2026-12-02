@@ -14,14 +14,12 @@ from .pipeline import (
     run_phase,
 )
 from .workspace import ANALYSIS_OUTPUTS, init_workspace, workspace_is_initialized
+from .workflow import final_review_digest_for_workspace, reopen_phase
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="RFP Architect local toolkit")
     subparsers = parser.add_subparsers(dest="command", required=True)
-
-    init_parser = subparsers.add_parser("init-workspace", help="Deprecated compatibility command; use doctor <workspace> instead")
-    init_parser.add_argument("workspace", type=Path, help="Path to the client workspace")
 
     analyze_parser = subparsers.add_parser("analyze", help="Prepare extracted evidence and Phase 1 review artifacts")
     analyze_parser.add_argument("workspace", type=Path, help="Path to the client workspace")
@@ -37,6 +35,13 @@ def build_parser() -> argparse.ArgumentParser:
     run_phase_parser = subparsers.add_parser("run-phase", help="Run the next unlocked runtime-enforced phase")
     run_phase_parser.add_argument("workspace", type=Path, help="Path to the client workspace")
     run_phase_parser.add_argument("phase", choices=PHASE_SEQUENCE[1:], help="Phase to execute")
+
+    reopen_parser = subparsers.add_parser("reopen-phase", help="Invalidate an approved phase and every downstream approval")
+    reopen_parser.add_argument("workspace", type=Path, help="Path to the client workspace")
+    reopen_parser.add_argument("phase", choices=PHASE_SEQUENCE[1:5], help="Approved phase to reopen")
+
+    digest_parser = subparsers.add_parser("review-digest", help="Print the portable final-review digest for specialist handoffs")
+    digest_parser.add_argument("workspace", type=Path, help="Path to the client workspace")
 
     return parser
 
@@ -76,10 +81,6 @@ def main() -> int:
     parser = build_parser()
     args = parser.parse_args()
 
-    if args.command == "init-workspace":
-        print("init-workspace is deprecated. Run `python3 -m rfp_architect doctor <workspace>` instead.")
-        return 2
-
     if args.command == "analyze":
         result = analyze_workspace(args.workspace, title=args.title)
         for item in ANALYSIS_OUTPUTS:
@@ -97,6 +98,15 @@ def main() -> int:
         for path in result.created_paths:
             print(path)
         print(f"Workflow status: {result.workflow_status_path}")
+        return 0
+
+    if args.command == "reopen-phase":
+        status_path = reopen_phase(args.workspace, args.phase)
+        print(f"Phase reopened; downstream approvals invalidated: {status_path}")
+        return 0
+
+    if args.command == "review-digest":
+        print(final_review_digest_for_workspace(args.workspace))
         return 0
 
     payload = doctor_payload(args.workspace)

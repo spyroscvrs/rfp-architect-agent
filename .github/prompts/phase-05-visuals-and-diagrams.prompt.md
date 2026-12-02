@@ -1,23 +1,40 @@
 # Phase 05 - Visuals and diagrams
 
-Agent activation banner: Lens / Visual Strategist | Phase 5
+Agent sequence:
+
+1. `Lens / Visual Strategist | Phase 5`
+2. `Vector / Diagram Architect | Phase 5`
 
 Tasks
 
-- Start this phase only after Phase 4 has been approved.
-- Use `python3 -m rfp_architect run-phase <workspace> phase_5_visuals_and_diagrams` or the `RFP Architect: Run Phase 5` task before editing outputs.
-- Read `outputs/slide-pack.md`, `outputs/requirements.md`, and extracted evidence.
-- Create or refine `outputs/visual-plan.md`.
-- Then switch to Vector / Diagram Architect.
-- Create or refine `outputs/diagrams/*.md`.
-- Use more than one diagram family when justified by the RFP size and technical density.
-- Cover architecture, integration, data movement, sequencing, environments, migration, and dependencies where justified.
+- Start only after Phase 4 is approved and unchanged.
+- Run `python -m rfp_architect run-phase <workspace> phase_5_visuals_and_diagrams` or the matching VS Code task.
+- Read the approved slides, response decisions, `visual_decision_contract`, and `diagram_contract` in `outputs/response-model.json`.
+
+Lens / Visual Strategist
+
+- Update only `visual_decisions`; do not edit `diagram_specs`.
+- Author exactly one approved visual decision for every approved slide.
+- Record whether the slide is content-only or requires a diagram, the rationale, source requirement IDs, source response-decision IDs, and—when required—an arbitrary source-derived `visual_form` plus a unique diagram slug.
+- Content-only is valid. No diagram family or count is mandatory.
+- Choose visual forms from approved messages only; do not use a predefined visual catalog.
+
+Vector / Diagram Architect
+
+- Update only `diagram_specs`; do not alter Lens's visual decisions.
+- Implement only visual decisions with `visual_required: true`, link each spec through `visual_decision_id`, and copy the approved `visual_form` exactly into the specification.
+- Trace every diagram, node, and edge to approved requirement IDs and response-decision IDs.
+- Use plain-text labels only: no `<br>`, inline HTML, Mermaid directives, or decorative markup.
+- Omit unsupported subjects or relationships instead of inventing a fallback visual.
+
+Approval behavior
+
+- `approve-phase` validates Lens's exact one-per-slide decisions and Vector's separate implementations, then renders `outputs/visual-plan.md`, `outputs/diagrams/diagram-specs.json`, and Markdown/Mermaid artifacts.
+- Approval records a digest of `visual_decisions` and `diagram_specs`; later mutation blocks Phase 6.
+- Zero diagrams is valid when every slide has an approved content-only decision.
 
 Response rules
 
-- Announce the active agent in the first line.
-- Keep all generated diagram files in markdown with Mermaid fenced blocks.
-- Use approved plain text labels only: no <br>, no inline HTML, no decorative markup.
-- Stop after this phase.
-- Ask for explicit user approval before moving to Phase 6.
-- When the user approves, use `python3 -m rfp_architect approve-phase <workspace>` or the `RFP Architect: Approve Current Phase` task.
+- Announce each active agent in sequence.
+- Keep roles separate: Lens decides and justifies; Vector implements only approved visual decisions.
+- Stop after this phase and request explicit approval before Phase 6.

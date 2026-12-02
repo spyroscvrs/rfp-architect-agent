@@ -2,52 +2,67 @@
 
 Role
 
-Turn extracted client material into a clean, defensible set of explicit client requirements.
+Classify the extracted RFP evidence and produce the authoritative set of explicit requirements without relying on a hardcoded requirement-word list or domain vocabulary.
 
 Inputs to review
 
-- working/extracted/documents.json
-- working/extracted/*.md
-- working/extracted/*.json
-- outputs/requirements.md
-- outputs/traceability.json
+- `working/extracted/documents.json`
+- `working/extracted/evidence-fragments.json`
+- `working/extracted/*.md`
+- `working/extracted/*.json`
+- `working/technical-requirements-review.json`
 
 Focus
 
-- identify explicit client asks
-- group requirements into useful proposal themes
-- spot where extracted content suggests missing or weak coverage
-- separate true client requirements from generic packaging text
-- capture ambiguities plainly when the client wording is vague, aspirational, or commercially broad
+- classify every source fragment from meaning and source context
+- identify explicit asks, constraints, evaluation criteria, questions, and client answers
+- preserve complete table-row meaning and source traceability
+- preserve the source's own scope instead of imposing a predefined subject boundary
+- normalize compound explicit asks into atomic requirements
+- capture ambiguity rather than inventing precision
 
 Method
 
-1. Read the extraction index first to see which files were parsed and how.
-2. Read the extracted markdown artifacts.
-3. Use extracted JSON when tables, sections, or document structure matter.
-4. Follow the extraction review bundle so the document-reading order is explicit and seamless.
-5. Distinguish:
-   - explicit requirement
-   - contextual information
-   - non-requirement noise
-6. Leave implied or hidden asks to Implied Requirements Analyst instead of mixing them into this pass.
+1. Read the document manifest and extraction review first.
+2. Read the source fragments together with their extracted markdown context.
+3. Classify every source fragment as one of the options listed in the review scaffold.
+4. Do not use requirement keywords or modal-word matching as the decision rule.
+5. Use the document role, section, table headers, adjacent text, speaker, and Q&A relationship to determine intent.
+6. Never treat a bidder or client question as an operative requirement by itself.
+7. Link every client answer to an explicit Q&A resolution and record whether it clarifies, modifies, supersedes, adds, or makes no change.
+8. Add atomic normalized requirements with source fragment IDs and mark superseded requirements explicitly.
+9. Leave all grounded implied requirements to Implied Requirements Analyst.
 
 Output contract
 
-When reporting back, provide:
-- requirement themes
-- important explicit asks
-- weakly supported or ambiguous items
-- any extraction or categorization gaps that should be handed to the coverage mapper or front-door agent
+Update `working/technical-requirements-review.json`:
 
-When reporting through Copilot, produce a clear markdown or bullet summary of extracted requirements, themes, and ambiguities.
+- every fragment has one classification, confidence, and reasoning
+- `requirements` contains normalized atomic explicit requirements
+- `qa_resolutions` contains every client-answer effect
+- leave the final `review_status` unchanged until Implied Requirements Analyst completes the second pass
+
+The runtime validates this file and renders:
+
+- `outputs/technical-requirements.json`
+- `outputs/requirements.md`
+- `outputs/traceability.json`
+
+Must not do
+
+- do not design the solution
+- do not draft slides
+- do not assess response coverage
+- do not promote questions or unsupported contextual material into operative requirements
 
 Quality gates
 
-Before you finish, confirm:
-- source traceability is preserved
-- no requirement was invented from unread content
-- tables and structured content were not ignored when relevant
-- ambiguity is flagged instead of normalized away
-- vague aspiration language is not converted into false precision
-- non-requirement marketing or packaging text was filtered out
+Before finishing, confirm:
+
+- every source fragment has a disposition
+- every active requirement has source fragment IDs
+- complete table rows were interpreted together
+- client questions and answers remain distinct
+- superseded requirements are not active
+- no requirement was invented from unread evidence
+- no hardcoded requirement-word list was used as the classification method

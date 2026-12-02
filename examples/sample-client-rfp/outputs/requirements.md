@@ -2,14 +2,14 @@ Requirements
 
 Explicit requirements
 
-REQ-001 | explicit | architecture | The vendor must provide a target-state solution architecture.
+REQ-001 | explicit | outcome-a | Explain how outcome A will be achieved.
   Source: examples/sample-client-rfp/inputs/raw/rfp.txt
 
-REQ-002 | explicit | integration | The solution should integrate with the client's ERP and CRM platforms through available APIs.
+REQ-002 | explicit | outcome-b | Explain how outcome B will be achieved.
   Source: examples/sample-client-rfp/inputs/raw/rfp.txt
 
-REQ-003 | explicit | security | The proposed platform must support role-based access control and audit logging.
+REQ-003 | explicit | unresolved-information | Identify any unresolved information that prevents a firm response.
   Source: examples/sample-client-rfp/inputs/raw/rfp.txt
 
-REQ-004 | explicit | delivery | We require a phased delivery roadmap and clear implementation dependencies.
+REQ-004 | explicit | response-boundary | Do not introduce content absent from the RFP or an explicitly reviewed response decision.
   Source: examples/sample-client-rfp/inputs/raw/rfp.txt

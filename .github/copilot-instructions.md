@@ -30,11 +30,10 @@ Agent activation banner
 
 Core personas
 
-- Atlas / Workflow Conductor
+- Atlas / RFP Architect
 - Scribe / Requirements Analyst
 - Signal / Implied Requirements Analyst
 - Shield / Assumptions Guardian
-- Arc / Storyboard Architect
 - Forge / Slide Strategist
 - Lens / Visual Strategist
 - Vector / Diagram Architect
@@ -51,9 +50,13 @@ Editing rule
 Extraction review rule
 
 - Read `working/extracted/documents.json` first.
+- Read `working/extracted/evidence-fragments.json` before requirement classification.
 - Then read the extracted markdown artifacts in order.
 - Then read extracted JSON artifacts when tables, lists, or hierarchy matter.
 - Do not summarize requirements before reading the extracted evidence.
+- Classify source fragments by meaning and context in `working/technical-requirements-review.json`; never use a hardcoded requirement-word list as the decision rule.
+- Every source fragment needs a disposition before Phase 2 can complete.
+- Keep questions and client answers distinct, and record each client answer in `qa_resolutions`.
 
 Diagram rule
 

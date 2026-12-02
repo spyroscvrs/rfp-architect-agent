@@ -3,7 +3,7 @@
     "path": "examples/sample-client-rfp/inputs/raw/rfp.txt",
     "suffix": ".txt",
     "status": "extracted",
-    "content": "The vendor must provide a target-state solution architecture.\nThe solution should integrate with the client's ERP and CRM platforms through available APIs.\nThe proposed platform must support role-based access control and audit logging.\nWe require a phased delivery roadmap and clear implementation dependencies.\nThe response will be delivered as a presentation.",
+    "content": "# Domain-neutral sample RFP\n\nRequirement R1: Explain how outcome A will be achieved.\nRequirement R2: Explain how outcome B will be achieved.\nRequirement R3: Identify any unresolved information that prevents a firm response.\n\nThe response must not introduce subjects, components, relationships, controls, products, or delivery activities that are absent from this RFP or an explicitly reviewed response decision.",
     "extraction_method": "native-text",
     "artifact_path": "examples/sample-client-rfp/working/extracted/001-rfp-txt.md",
     "structured_artifact_path": null

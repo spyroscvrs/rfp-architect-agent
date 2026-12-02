@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "review_status": "completed",
+  "classification_options": [
+    "technical_requirement",
+    "technical_context",
+    "technical_evaluation_criterion",
+    "technical_question",
+    "client_answer",
+    "technical_constraint",
+    "technical_assumption",
+    "non_technical",
+    "unclear"
+  ],
+  "fragment_dispositions": [
+    {
+      "fragment_id": "FRAG-00001",
+      "classification": "technical_context",
+      "confidence": "high",
+      "reasoning": "This heading identifies the sample document and does not create an obligation."
+    },
+    {
+      "fragment_id": "FRAG-00002",
+      "classification": "technical_requirement",
+      "confidence": "high",
+      "reasoning": "The labelled line explicitly requests an explanation of outcome A."
+    },
+    {
+      "fragment_id": "FRAG-00003",
+      "classification": "technical_requirement",
+      "confidence": "high",
+      "reasoning": "The labelled line explicitly requests an explanation of outcome B."
+    },
+    {
+      "fragment_id": "FRAG-00004",
+      "classification": "technical_requirement",
+      "confidence": "high",
+      "reasoning": "The labelled line explicitly requests disclosure of unresolved information."
+    },
+    {
+      "fragment_id": "FRAG-00005",
+      "classification": "technical_constraint",
+      "confidence": "high",
+      "reasoning": "The sentence constrains the response to supported content only."
+    }
+  ],
+  "requirements": [
+    {
+      "req_id": "REQ-001",
+      "kind": "explicit",
+      "category": "outcome-a",
+      "text": "Explain how outcome A will be achieved.",
+      "source_fragment_ids": ["FRAG-00002"],
+      "confidence": "high",
+      "client_requirement_id": "R1",
+      "mandatory": null,
+      "response_expected": "An explanation of how outcome A will be achieved.",
+      "status": "active"
+    },
+    {
+      "req_id": "REQ-002",
+      "kind": "explicit",
+      "category": "outcome-b",
+      "text": "Explain how outcome B will be achieved.",
+      "source_fragment_ids": ["FRAG-00003"],
+      "confidence": "high",
+      "client_requirement_id": "R2",
+      "mandatory": null,
+      "response_expected": "An explanation of how outcome B will be achieved.",
+      "status": "active"
+    },
+    {
+      "req_id": "REQ-003",
+      "kind": "explicit",
+      "category": "unresolved-information",
+      "text": "Identify any unresolved information that prevents a firm response.",
+      "source_fragment_ids": ["FRAG-00004"],
+      "confidence": "high",
+      "client_requirement_id": "R3",
+      "mandatory": null,
+      "response_expected": "A clear account of unresolved information affecting response firmness.",
+      "status": "active"
+    },
+    {
+      "req_id": "REQ-004",
+      "kind": "explicit",
+      "category": "response-boundary",
+      "text": "Do not introduce content absent from the RFP or an explicitly reviewed response decision.",
+      "source_fragment_ids": ["FRAG-00005"],
+      "confidence": "high",
+      "client_requirement_id": null,
+      "mandatory": true,
+      "response_expected": "A response containing only source-supported or explicitly reviewed content.",
+      "status": "active"
+    }
+  ],
+  "requirement_contract": {
+    "required_fields": ["req_id", "kind", "category", "text", "source_fragment_ids", "confidence", "status"],
+    "optional_fields": ["client_requirement_id", "mandatory", "response_expected"],
+    "kind_options": ["explicit", "implied"],
+    "confidence_options": ["high", "medium", "low"],
+    "status_options": ["active", "superseded"]
+  },
+  "qa_resolutions": [],
+  "qa_effect_options": ["clarifies", "modifies", "supersedes", "adds", "no_change"],
+  "qa_resolution_contract": {
+    "required_fields": ["resolution_id", "question_fragment_ids", "answer_fragment_ids", "effect", "affected_requirement_ids", "resulting_requirement_ids", "reasoning"]
+  },
+  "technical_scope_confirmed_empty": false
+}

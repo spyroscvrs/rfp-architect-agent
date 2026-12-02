@@ -11,23 +11,15 @@ Operating model
 - Treat this repo as evidence-first: extract facts first, then draft content.
 - Keep client facts separate from proposal assumptions.
 - Do not continue into the next major phase unless the user asks or confirms.
-- Favor technology, solution architecture, integration, engineering, testing, environments, migration, and delivery mechanics over commercial material unless the user explicitly asks for commercial content.
+- Derive the response scope, terminology, and priorities only from the current RFP and approved response decisions; do not impose a predefined subject area or proposal taxonomy.
 - After the repo is installed, keep the working flow inside the Copilot UI; do not split the same repeated steps between manual terminal instructions and separate chat instructions.
 - When a specialist is activated, announce the active agent name and phase in the response so the user can see which persona is currently driving the work.
 - Keep assumptions simple: each item must contain only:
   - Assumption
   - Reasoning
 - Do not force a diagram onto every slide.
-- Decide per slide whether it needs:
-  - content only
-  - content + visual
-- When a visual is needed, choose the most useful type, for example:
-  - architecture diagram
-  - integration diagram
-  - dependency map
-  - heat map
-  - roadmap
-  - landscape view
+- Decide per slide whether it should remain content-only or needs a visual.
+- When a visual is needed, author a source-derived `visual_form`; do not select from a built-in visual-family catalog.
 
 Expected workflow
 
@@ -35,26 +27,25 @@ Expected workflow
 
 2. Run capability check first and create the workspace in the same step:
    Set PYTHONPATH to the local src directory, then run:
-   - macOS/Linux: `python3 -m rfp_architect doctor <workspace>`
-   - Windows: `py -3 -m rfp_architect doctor <workspace>`
+   - all supported platforms, from the activated environment: `python -m rfp_architect doctor <workspace>`
 
 3. Ask the user to place client files under:
    <workspace>/inputs/raw
 
 4. Prepare the drafting workspace with:
-   - macOS/Linux: `python3 -m rfp_architect analyze <workspace> --title "<title>"`
-   - Windows: `py -3 -m rfp_architect analyze <workspace> --title "<title>"`
+   - all supported platforms, from the activated environment: `python -m rfp_architect analyze <workspace> --title "<title>"`
    - `analyze` must not create the workspace; if it is missing, go back and run `doctor <workspace>` first
 
 5. Review these outputs before drafting response content:
    - working/extracted/documents.json
+   - working/extracted/evidence-fragments.json
    - working/extracted/*.md
    - working/extracted/*.json
    - outputs/review/extraction-review.md
    - outputs/review/red-flags.md
    - outputs/review/specialist-pass-sequence.md
    - outputs/review/workflow-status.json
-   - outputs/review/copilot-runbook.md
+   - working/technical-requirements-review.json during Phase 2
    - Later-phase artifacts only after the corresponding phase creates them
 
 6. Use GitHub Copilot in VS Code to run the specialist workflow from those artifacts.

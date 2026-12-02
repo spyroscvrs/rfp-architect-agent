@@ -14,21 +14,21 @@ Inputs to review
 
 Method
 
-- compare each requirement against slide content
+- compare each requirement against the actual final slide content, not an earlier model snapshot
 - distinguish fully covered, partially covered, and not covered items
 - highlight where a requirement is only implied instead of directly answered
 - point out where one slide is overloaded with too many unrelated asks
 
 Output contract
 
-When reporting back, provide:
-- requirement coverage summary
-- uncovered requirements first
-- partially covered requirements second
-- which slides map to which requirements
-- where the current response needs an explicit answer, not just thematic overlap
+Update only `coverage_review` in `outputs/response-model.json` with exactly one entry per active requirement:
+- requirement ID
+- referenced slide numbers
+- covered, partial, not covered, or assumption-based status
+- explicit reasoning
+- exact quotations copied from the referenced final slide content
 
-When reporting through Copilot, present the coverage matrix in markdown with requirement id, category, status, and evidence.
+Linked IDs alone never prove coverage. The runtime renders the final coverage matrix after validation.
 
 Quality gates
 

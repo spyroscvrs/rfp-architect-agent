@@ -3,15 +3,15 @@
   "workspace": "examples/sample-client-rfp",
   "workflow_mode": "vscode-copilot",
   "proposal_drafting_status": "segmented_editor_workflow",
-  "current_phase": "phase_6_red_team_and_revision",
-  "current_agent": "Ledger + Anvil + Beacon",
-  "current_agent_role": "Coverage, Red Team, and Final Audit",
-  "phase_state": "completed_pending_approval",
+  "current_phase": null,
+  "current_agent": null,
+  "current_agent_role": null,
+  "phase_state": "approved",
   "completed_phases": [
     "phase_1_workspace_and_extraction_review",
     "phase_2_requirement_framing",
     "phase_3_assumptions",
-    "phase_4_storyboard_and_slides",
+    "phase_4_slide_strategy_and_drafting",
     "phase_5_visuals_and_diagrams",
     "phase_6_red_team_and_revision"
   ],
@@ -19,21 +19,47 @@
     "phase_1_workspace_and_extraction_review",
     "phase_2_requirement_framing",
     "phase_3_assumptions",
-    "phase_4_storyboard_and_slides",
-    "phase_5_visuals_and_diagrams"
+    "phase_4_slide_strategy_and_drafting",
+    "phase_5_visuals_and_diagrams",
+    "phase_6_red_team_and_revision"
   ],
   "next_phase": null,
-  "allowed_actions": [
-    "approve-phase"
-  ],
-  "user_confirmation_required": true,
+  "allowed_actions": [],
+  "user_confirmation_required": false,
   "extracted_document_count": 1,
+  "source_fragment_count": 5,
   "candidate_requirement_count": 4,
+  "requirement_review_status": "completed",
   "blocking_red_flag_count": 0,
-  "warning_red_flag_count": 0,
+  "warning_red_flag_count": 1,
   "next_steps": [
-    "Open outputs/review/copilot-runbook.md in VS Code.",
-    "Review phase_6_red_team_and_revision, then approve it before any later runtime phase can run.",
-    "After approval, treat the pack as ready for human review and final refinement."
-  ]
+    "Open outputs/review/workflow-status.json and the matching .github/prompts phase file in VS Code.",
+    "All runtime phases are complete. Perform the final human review."
+  ],
+  "approved_artifact_hashes": {
+    "phase_2_requirement_framing": {
+      "technical_requirements_sha256": "8b92f632e18a4ee2a8dbb45c3fb35cd956ebcc6991e1da5c43241372a35cfacd",
+      "traceability_sha256": "aa7a5d6031680c35c487038e7cb92e83ab79724421df4697837e5287c750e95a",
+      "requirements_digest": "bc8e3539ca46f60ca8a35b24fcda5162a68f0e584ceb0674a829812cc79d519e",
+      "source_evidence_sha256": "c91429c5467aa18cddd12210f02c1a3c46db1e13a52deebe6ba2375f36b473d3"
+    },
+    "phase_3_assumptions": {
+      "response_and_assumptions_sha256": "1f3564362146f3c48a75b24134265f92d139989eb15348bc820d03a50346ff7e"
+    },
+    "phase_4_slide_strategy_and_drafting": {
+      "slide_pack_sha256": "ea7733110351c590fe592d90145ebb163828ff23ede4200203f91eac7c78fa57"
+    },
+    "phase_5_visuals_and_diagrams": {
+      "visual_artifacts_sha256": "844d7ad312a971543ffee0f2f137d6acd5bd4e0f5f3748eff8872fccbb1e59f3"
+    },
+    "phase_6_red_team_and_revision": {
+      "final_review_sha256": "88e49db186a017f6317301c1e6a5668c65c0d2d72efc6b5a916bc9ee272f2037"
+    },
+    "phase_1_workspace_and_extraction_review": {
+      "raw_inputs_sha256": "a0c96a9b897f7b15fa14cffb4c1c481c64dd0b1aa0035da8f7b771751280db22",
+      "extraction_bundle_sha256": "76d3a0c88d9793890a0dd45ebae82261dedf6e080ae812d9f4000f76d908c99f"
+    }
+  },
+  "coverage_blocker_count": 0,
+  "final_ready": true
 }

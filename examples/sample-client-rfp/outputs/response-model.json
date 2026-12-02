@@ -1,0 +1,463 @@
+{
+  "title": "Sample Client RFP",
+  "requirements": [
+    {
+      "req_id": "REQ-001",
+      "kind": "explicit",
+      "category": "outcome-a",
+      "text": "Explain how outcome A will be achieved.",
+      "source_path": "examples/sample-client-rfp/inputs/raw/rfp.txt",
+      "source_excerpt": "Requirement R1: Explain how outcome A will be achieved.",
+      "source_fragment_ids": [
+        "FRAG-00002"
+      ],
+      "confidence": "high"
+    },
+    {
+      "req_id": "REQ-002",
+      "kind": "explicit",
+      "category": "outcome-b",
+      "text": "Explain how outcome B will be achieved.",
+      "source_path": "examples/sample-client-rfp/inputs/raw/rfp.txt",
+      "source_excerpt": "Requirement R2: Explain how outcome B will be achieved.",
+      "source_fragment_ids": [
+        "FRAG-00003"
+      ],
+      "confidence": "high"
+    },
+    {
+      "req_id": "REQ-003",
+      "kind": "explicit",
+      "category": "unresolved-information",
+      "text": "Identify any unresolved information that prevents a firm response.",
+      "source_path": "examples/sample-client-rfp/inputs/raw/rfp.txt",
+      "source_excerpt": "Requirement R3: Identify any unresolved information that prevents a firm response.",
+      "source_fragment_ids": [
+        "FRAG-00004"
+      ],
+      "confidence": "high"
+    },
+    {
+      "req_id": "REQ-004",
+      "kind": "explicit",
+      "category": "response-boundary",
+      "text": "Do not introduce content absent from the RFP or an explicitly reviewed response decision.",
+      "source_path": "examples/sample-client-rfp/inputs/raw/rfp.txt",
+      "source_excerpt": "The response must not introduce subjects, components, relationships, controls, products, or delivery activities that are absent from this RFP or an explicitly reviewed response decision.",
+      "source_fragment_ids": [
+        "FRAG-00005"
+      ],
+      "confidence": "high"
+    }
+  ],
+  "response_review_status": "completed",
+  "response_scope_confirmed_empty": false,
+  "response_decision_contract": {
+    "required_item_fields": [
+      "decision_id",
+      "statement",
+      "source_requirement_ids",
+      "source_fragment_ids",
+      "confidence",
+      "review_status"
+    ],
+    "confidence_options": [
+      "high",
+      "medium"
+    ],
+    "review_status_options": [
+      "approved"
+    ]
+  },
+  "response_decisions": [
+    {
+      "decision_id": "DEC-001",
+      "statement": "State that a firm method for outcome A depends on the client defining outcome A and its acceptance condition, and identify that information as unresolved.",
+      "source_requirement_ids": [
+        "REQ-001",
+        "REQ-003"
+      ],
+      "source_fragment_ids": [
+        "FRAG-00002",
+        "FRAG-00004"
+      ],
+      "confidence": "high",
+      "review_status": "approved"
+    },
+    {
+      "decision_id": "DEC-002",
+      "statement": "State that a firm method for outcome B depends on the client defining outcome B and its acceptance condition, and identify that information as unresolved.",
+      "source_requirement_ids": [
+        "REQ-002",
+        "REQ-003"
+      ],
+      "source_fragment_ids": [
+        "FRAG-00003",
+        "FRAG-00004"
+      ],
+      "confidence": "high",
+      "review_status": "approved"
+    },
+    {
+      "decision_id": "DEC-003",
+      "statement": "Provide a consolidated account of the unresolved definitions and acceptance conditions that prevent a firm response.",
+      "source_requirement_ids": [
+        "REQ-003"
+      ],
+      "source_fragment_ids": [
+        "FRAG-00004"
+      ],
+      "confidence": "high",
+      "review_status": "approved"
+    },
+    {
+      "decision_id": "DEC-004",
+      "statement": "Keep the response within the RFP and explicitly reviewed decisions, without adding unsupported subjects or commitments.",
+      "source_requirement_ids": [
+        "REQ-004"
+      ],
+      "source_fragment_ids": [
+        "FRAG-00005"
+      ],
+      "confidence": "high",
+      "review_status": "approved"
+    }
+  ],
+  "assumption_contract": {
+    "required_item_fields": [
+      "assumption_id",
+      "assumption",
+      "reasoning",
+      "linked_requirement_ids",
+      "source_fragment_ids",
+      "source_decision_ids"
+    ]
+  },
+  "assumptions": [
+    {
+      "assumption_id": "ASM-001",
+      "assumption": "The client will define outcome A and its acceptance condition before a firm achievement method is committed.",
+      "reasoning": "The RFP asks how outcome A will be achieved but does not define the outcome or its acceptance condition.",
+      "linked_requirement_ids": [
+        "REQ-001",
+        "REQ-003"
+      ],
+      "source_fragment_ids": [
+        "FRAG-00002",
+        "FRAG-00004"
+      ],
+      "source_decision_ids": [
+        "DEC-001"
+      ]
+    },
+    {
+      "assumption_id": "ASM-002",
+      "assumption": "The client will define outcome B and its acceptance condition before a firm achievement method is committed.",
+      "reasoning": "The RFP asks how outcome B will be achieved but does not define the outcome or its acceptance condition.",
+      "linked_requirement_ids": [
+        "REQ-002",
+        "REQ-003"
+      ],
+      "source_fragment_ids": [
+        "FRAG-00003",
+        "FRAG-00004"
+      ],
+      "source_decision_ids": [
+        "DEC-002"
+      ]
+    }
+  ],
+  "slide_contract": {
+    "required_item_fields": [
+      "slide_number",
+      "title",
+      "subtitle",
+      "response_intent",
+      "linked_requirement_ids",
+      "source_decision_ids",
+      "visual",
+      "content_type",
+      "content"
+    ],
+    "content_type_options": [
+      "prose",
+      "bullets"
+    ]
+  },
+  "slides": [
+    {
+      "slide_number": 1,
+      "title": "Outcome A \u2014 information needed for a firm method",
+      "subtitle": "Preserve a grounded response until the requested outcome is defined",
+      "response_intent": "Address outcome A and identify the unresolved information that prevents a firm achievement method.",
+      "linked_requirement_ids": [
+        "REQ-001",
+        "REQ-003"
+      ],
+      "source_decision_ids": [
+        "DEC-001",
+        "DEC-003"
+      ],
+      "content_type": "prose",
+      "content": "A firm method for achieving outcome A cannot be stated until the client defines outcome A and its acceptance condition. Those definitions are the unresolved information needed before a specific method or commitment can be provided."
+    },
+    {
+      "slide_number": 2,
+      "title": "Outcome B \u2014 information needed for a firm method",
+      "subtitle": "Preserve a grounded response until the requested outcome is defined",
+      "response_intent": "Address outcome B and identify the unresolved information that prevents a firm achievement method.",
+      "linked_requirement_ids": [
+        "REQ-002",
+        "REQ-003"
+      ],
+      "source_decision_ids": [
+        "DEC-002",
+        "DEC-003"
+      ],
+      "content_type": "prose",
+      "content": "A firm method for achieving outcome B cannot be stated until the client defines outcome B and its acceptance condition. Those definitions are the unresolved information needed before a specific method or commitment can be provided."
+    },
+    {
+      "slide_number": 3,
+      "title": "Response boundary",
+      "subtitle": "Keep every statement inside the reviewed evidence",
+      "response_intent": "Confirm that the response introduces no unsupported subject or commitment.",
+      "linked_requirement_ids": [
+        "REQ-004"
+      ],
+      "source_decision_ids": [
+        "DEC-004"
+      ],
+      "content_type": "prose",
+      "content": "The response is limited to the RFP and the approved response decisions. It does not add subjects, components, relationships, controls, products, or delivery activities that lack current source support."
+    }
+  ],
+  "visual_decision_contract": {
+    "required_item_fields": [
+      "visual_decision_id",
+      "slide_number",
+      "visual_required",
+      "rationale",
+      "visual_form",
+      "source_requirement_ids",
+      "source_decision_ids",
+      "diagram_slug",
+      "review_status"
+    ],
+    "review_status_options": [
+      "approved"
+    ]
+  },
+  "visual_decisions": [
+    {
+      "visual_decision_id": "VIS-001",
+      "slide_number": 1,
+      "visual_required": false,
+      "rationale": "A direct explanation of the unresolved definition is clearer than a visual.",
+      "source_requirement_ids": [
+        "REQ-001",
+        "REQ-003"
+      ],
+      "source_decision_ids": [
+        "DEC-001",
+        "DEC-003"
+      ],
+      "diagram_slug": null,
+      "review_status": "approved"
+    },
+    {
+      "visual_decision_id": "VIS-002",
+      "slide_number": 2,
+      "visual_required": false,
+      "rationale": "A direct explanation of the unresolved definition is clearer than a visual.",
+      "source_requirement_ids": [
+        "REQ-002",
+        "REQ-003"
+      ],
+      "source_decision_ids": [
+        "DEC-002",
+        "DEC-003"
+      ],
+      "diagram_slug": null,
+      "review_status": "approved"
+    },
+    {
+      "visual_decision_id": "VIS-003",
+      "slide_number": 3,
+      "visual_required": false,
+      "rationale": "The response boundary is a concise rule and needs no diagram.",
+      "source_requirement_ids": [
+        "REQ-004"
+      ],
+      "source_decision_ids": [
+        "DEC-004"
+      ],
+      "diagram_slug": null,
+      "review_status": "approved"
+    }
+  ],
+  "diagram_contract": {
+    "required_spec_fields": [
+      "slug",
+      "title",
+      "visual_form",
+      "direction",
+      "visual_decision_id",
+      "source_requirement_ids",
+      "source_decision_ids",
+      "nodes",
+      "edges"
+    ],
+    "required_node_fields": [
+      "id",
+      "label",
+      "source_requirement_ids",
+      "source_decision_ids"
+    ],
+    "required_edge_fields": [
+      "source",
+      "target",
+      "label",
+      "source_requirement_ids",
+      "source_decision_ids"
+    ]
+  },
+  "diagram_specs": [],
+  "coverage_review": {
+    "status": "completed",
+    "reviewed_artifact_sha256": "88e49db186a017f6317301c1e6a5668c65c0d2d72efc6b5a916bc9ee272f2037",
+    "entry_contract": {
+      "required_fields": [
+        "requirement_id",
+        "slide_numbers",
+        "status",
+        "reasoning",
+        "evidence_quotes"
+      ],
+      "status_options": [
+        "covered",
+        "partial",
+        "not covered",
+        "assumption-based"
+      ]
+    },
+    "entries": [
+      {
+        "requirement_id": "REQ-001",
+        "slide_numbers": [
+          1
+        ],
+        "status": "covered",
+        "reasoning": "Slide 1 directly explains why a firm method cannot yet be stated and identifies the missing definition.",
+        "evidence_quotes": [
+          "A firm method for achieving outcome A cannot be stated until the client defines outcome A and its acceptance condition."
+        ]
+      },
+      {
+        "requirement_id": "REQ-002",
+        "slide_numbers": [
+          2
+        ],
+        "status": "covered",
+        "reasoning": "Slide 2 directly explains why a firm method cannot yet be stated and identifies the missing definition.",
+        "evidence_quotes": [
+          "A firm method for achieving outcome B cannot be stated until the client defines outcome B and its acceptance condition."
+        ]
+      },
+      {
+        "requirement_id": "REQ-003",
+        "slide_numbers": [
+          1,
+          2
+        ],
+        "status": "covered",
+        "reasoning": "Slides 1 and 2 explicitly identify the unresolved definitions and acceptance conditions that prevent firm methods.",
+        "evidence_quotes": [
+          "Those definitions are the unresolved information needed before a specific method or commitment can be provided."
+        ]
+      },
+      {
+        "requirement_id": "REQ-004",
+        "slide_numbers": [
+          3
+        ],
+        "status": "covered",
+        "reasoning": "Slide 3 explicitly limits the response to supported content.",
+        "evidence_quotes": [
+          "The response is limited to the RFP and the approved response decisions."
+        ]
+      }
+    ]
+  },
+  "red_team_review": {
+    "status": "completed",
+    "reviewed_artifact_sha256": "88e49db186a017f6317301c1e6a5668c65c0d2d72efc6b5a916bc9ee272f2037",
+    "finding_contract": {
+      "required_fields": [
+        "finding_id",
+        "severity",
+        "statement",
+        "linked_requirement_ids",
+        "resolution_status"
+      ],
+      "severity_options": [
+        "blocker",
+        "warning",
+        "note"
+      ],
+      "resolution_status_options": [
+        "resolved",
+        "not_applicable"
+      ]
+    },
+    "findings": [
+      {
+        "finding_id": "RT-001",
+        "severity": "warning",
+        "statement": "Outcome A and outcome B remain undefined, but the final pack surfaces that ambiguity instead of inventing a method.",
+        "linked_requirement_ids": [
+          "REQ-001",
+          "REQ-002",
+          "REQ-003"
+        ],
+        "resolution_status": "resolved"
+      }
+    ]
+  },
+  "red_flag_audit": {
+    "status": "completed",
+    "reviewed_artifact_sha256": "88e49db186a017f6317301c1e6a5668c65c0d2d72efc6b5a916bc9ee272f2037",
+    "finding_contract": {
+      "required_fields": [
+        "flag_id",
+        "severity",
+        "statement",
+        "linked_requirement_ids",
+        "resolution_status"
+      ],
+      "severity_options": [
+        "blocker",
+        "warning",
+        "note"
+      ],
+      "resolution_status_options": [
+        "open",
+        "resolved",
+        "not_applicable"
+      ]
+    },
+    "findings": [
+      {
+        "flag_id": "RF-001",
+        "severity": "warning",
+        "statement": "Client definitions and acceptance conditions for outcomes A and B remain required before firm commitments can be made.",
+        "linked_requirement_ids": [
+          "REQ-001",
+          "REQ-002",
+          "REQ-003"
+        ],
+        "resolution_status": "open"
+      }
+    ]
+  }
+}
