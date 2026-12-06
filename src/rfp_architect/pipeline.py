@@ -2,24 +2,35 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Iterable
+from typing import Iterable, cast
 
 from .architecture import (
     response_model_to_json,
     build_assumptions,
+    build_response_authoring,
     build_structural_coverage_rows,
     build_diagram_specs,
     build_slide_specs,
+    build_technical_response_model,
     load_response_model,
     parse_slide_pack_markdown,
     render_assumptions_markdown,
+    render_bidder_proof_markdown,
     render_coverage_matrix_markdown,
+    render_response_authoring_markdown,
     render_slide_pack_markdown,
+    render_technical_response_model_markdown,
+    render_approved_response_handoff_markdown,
+    render_implied_requirements_handoff_markdown,
+    render_pack_merge_handoff_markdown,
+    render_requirements_list_markdown,
     render_visual_plan_markdown,
 
     save_response_model,
     validate_response_model,
     validate_diagram_specs,
+    validate_response_authoring,
+    validate_technical_response_model,
     write_diagram_artifacts,
 )
 from .extraction import (
@@ -31,7 +42,6 @@ from .extraction import (
 )
 from .models import (
     AnalysisResult,
-    CoverageRow,
     DocumentRecord,
     LATER_PHASE_OUTPUT_ATTRS,
     MARKITDOWN_SUFFIXES,
@@ -69,6 +79,59 @@ REQUIREMENT_REVIEW_CLASSIFICATIONS = (
     "unclear",
 )
 
+REQUIREMENT_REVIEW_BATCH_SIZE = 25
+REQUIREMENT_REVIEW_BATCH_STATUSES = {"unreviewed", "in_progress", "completed"}
+FORBIDDEN_REVIEW_BATCH_HINT_FIELDS = {
+    "suggested_classification",
+    "suggested_classifications",
+    "bootstrap_requirement_candidates",
+    "bootstrap_review_clusters",
+    "review_order_hint",
+    "suggested_priority",
+    "candidate_requirements",
+}
+
+
+def build_requirement_review_batches(source_fragments: list[dict[str, object]]) -> list[dict[str, object]]:
+    batches: list[dict[str, object]] = []
+    batch_index = 1
+    active_document_path: str | None = None
+    active_fragments: list[dict[str, object]] = []
+
+    def flush_batch() -> None:
+        nonlocal batch_index, active_document_path, active_fragments
+        if not active_fragments:
+            return
+        first_fragment = active_fragments[0]
+        last_fragment = active_fragments[-1]
+        batches.append(
+            {
+                "batch_id": f"BATCH-{batch_index:03d}",
+                "document_path": active_document_path or str(first_fragment.get("document_path") or ""),
+                "fragment_ids": [str(item.get("fragment_id") or "") for item in active_fragments],
+                "fragment_count": len(active_fragments),
+                "line_start": first_fragment.get("line_start"),
+                "line_end": last_fragment.get("line_end"),
+                "review_status": "unreviewed",
+            }
+        )
+        batch_index += 1
+        active_document_path = None
+        active_fragments = []
+
+    for fragment in source_fragments:
+        document_path = str(fragment.get("document_path") or "")
+        if (
+            active_fragments
+            and (document_path != active_document_path or len(active_fragments) >= REQUIREMENT_REVIEW_BATCH_SIZE)
+        ):
+            flush_batch()
+        if not active_fragments:
+            active_document_path = document_path
+        active_fragments.append(fragment)
+    flush_batch()
+    return batches
+
 
 def build_requirement_review_scaffold(source_fragments: list[dict[str, object]]) -> dict[str, object]:
     return {
@@ -84,6 +147,7 @@ def build_requirement_review_scaffold(source_fragments: list[dict[str, object]])
             }
             for fragment in source_fragments
         ],
+        "review_batches": build_requirement_review_batches(source_fragments),
         "requirements": [],
         "requirement_contract": {
             "required_fields": [
@@ -100,8 +164,18 @@ def build_requirement_review_scaffold(source_fragments: list[dict[str, object]])
             "confidence_options": ["high", "medium", "low"],
             "status_options": ["active", "superseded"],
         },
+        "implied_requirement_contract": {
+            "required_fields": [
+                "signal_source_fragment_ids",
+                "why_it_is_implied",
+                "evaluator_concern",
+                "response_implication",
+            ]
+        },
         "qa_resolutions": [],
         "qa_effect_options": ["clarifies", "modifies", "supersedes", "adds", "no_change"],
+        "source_pack_assessment_acknowledged": False,
+        "pack_merge_notes": "",
         "qa_resolution_contract": {
             "required_fields": [
                 "resolution_id",
@@ -114,6 +188,115 @@ def build_requirement_review_scaffold(source_fragments: list[dict[str, object]])
             ]
         },
         "technical_scope_confirmed_empty": False,
+    }
+
+
+def validate_review_batches(
+    review: dict[str, object], source_fragments: list[dict[str, object]], review_path: Path
+) -> None:
+    review_batches = review.get("review_batches")
+    if not isinstance(review_batches, list) or not review_batches:
+        raise RuntimeError(f"Complete {review_path}; review_batches must be a non-empty list.")
+
+    expected_fragment_ids = [str(item.get("fragment_id") or "") for item in source_fragments if isinstance(item, dict)]
+    seen_batch_ids: set[str] = set()
+    covered_fragment_ids: list[str] = []
+    for item in review_batches:
+        if not isinstance(item, dict):
+            raise RuntimeError(f"Complete {review_path}; every review batch must be an object.")
+        forbidden_fields = sorted(FORBIDDEN_REVIEW_BATCH_HINT_FIELDS.intersection(item))
+        if forbidden_fields:
+            raise RuntimeError(
+                f"Complete {review_path}; review_batches must stay organizational only and cannot carry semantic hints such as: {', '.join(forbidden_fields)}."
+            )
+        raw_batch_id = item.get("batch_id")
+        batch_id = raw_batch_id.strip() if isinstance(raw_batch_id, str) else ""
+        if not batch_id or batch_id in seen_batch_ids:
+            raise RuntimeError(f"Complete {review_path}; review batch IDs must be non-empty text and unique.")
+        seen_batch_ids.add(batch_id)
+        document_path = item.get("document_path")
+        if not isinstance(document_path, str) or not document_path.strip():
+            raise RuntimeError(f"Complete {review_path}; review batch {batch_id} needs a document_path.")
+        fragment_ids = item.get("fragment_ids")
+        if not isinstance(fragment_ids, list) or not fragment_ids:
+            raise RuntimeError(f"Complete {review_path}; review batch {batch_id} needs fragment_ids.")
+        if any(not isinstance(value, str) or not value.strip() for value in fragment_ids):
+            raise RuntimeError(f"Complete {review_path}; review batch {batch_id} fragment_ids must be text.")
+        normalized_fragment_ids = [value.strip() for value in fragment_ids]
+        if len(set(normalized_fragment_ids)) != len(normalized_fragment_ids):
+            raise RuntimeError(f"Complete {review_path}; review batch {batch_id} contains duplicate fragment IDs.")
+        if any(fragment_id not in expected_fragment_ids for fragment_id in normalized_fragment_ids):
+            raise RuntimeError(f"Complete {review_path}; review batch {batch_id} references an unknown source fragment.")
+        fragment_count = item.get("fragment_count")
+        if type(fragment_count) is not int or fragment_count != len(normalized_fragment_ids):
+            raise RuntimeError(f"Complete {review_path}; review batch {batch_id} fragment_count must match fragment_ids.")
+        line_start = item.get("line_start")
+        line_end = item.get("line_end")
+        if type(line_start) is not int or type(line_end) is not int or line_start < 1 or line_end < line_start:
+            raise RuntimeError(f"Complete {review_path}; review batch {batch_id} needs a valid line_start/line_end span.")
+        review_status = item.get("review_status")
+        if review_status not in REQUIREMENT_REVIEW_BATCH_STATUSES:
+            raise RuntimeError(
+                f"Complete {review_path}; review batch {batch_id} review_status must be one of {sorted(REQUIREMENT_REVIEW_BATCH_STATUSES)}."
+            )
+        covered_fragment_ids.extend(normalized_fragment_ids)
+
+    if covered_fragment_ids != expected_fragment_ids:
+        raise RuntimeError(f"Complete {review_path}; review_batches must cover every source fragment exactly once and in source order.")
+
+
+def build_source_pack_assessment(documents: list[DocumentRecord]) -> dict[str, object]:
+    return {
+        "schema_version": 1,
+        "review_status": "unreviewed",
+        "pack_family": "",
+        "sufficiency_status": "",
+        "rationale": "",
+        "merge_guidance": "",
+        "dense_annex_handling_notes": "",
+        "discovered_document_paths": [document.path for document in documents],
+        "primary_document_paths": [],
+        "amendment_document_paths": [],
+        "clarification_document_paths": [],
+        "dense_annex_document_paths": [],
+        "missing_expected_documents": [],
+        "pack_family_options": [
+            "full_primary_pack",
+            "addendum_only_pack",
+            "clarification_heavy_pack",
+            "mixed_pack",
+        ],
+        "sufficiency_status_options": ["sufficient", "insufficient"],
+    }
+
+
+def build_extraction_recovery_assessment(documents: list[DocumentRecord]) -> dict[str, object]:
+    return {
+        "schema_version": 1,
+        "review_status": "unreviewed",
+        "overall_status": "",
+        "rationale": "",
+        "overall_status_options": ["clean", "recovered-with-review", "blocked"],
+        "reviewer_disposition_options": ["accepted", "follow-up-required", "blocked"],
+        "document_recovery_rows": [
+            {
+                "path": document.path,
+                "status": document.status,
+                "extraction_method": document.extraction_method,
+                "recovery_mode": document.extraction_recovery_mode,
+                "extraction_confidence": document.extraction_confidence,
+                "reviewer_disposition": "unreviewed",
+                "reviewer_notes": "",
+            }
+            for document in documents
+        ],
+        "summary_counts": {
+            "native_text": sum(document.extraction_recovery_mode == "native-text" for document in documents),
+            "markitdown": sum(document.extraction_recovery_mode == "markitdown" for document in documents),
+            "ocr_sidecar_text": sum(document.extraction_recovery_mode == "ocr-sidecar-text" for document in documents),
+            "sidecar_text": sum(document.extraction_recovery_mode == "sidecar-text" for document in documents),
+            "blocked": sum(document.extraction_recovery_mode == "blocked" for document in documents),
+        },
     }
 
 
@@ -149,21 +332,36 @@ def analyze_workspace(workspace: Path, title: str | None = None) -> AnalysisResu
     technical_requirements_path = output_paths["technical_requirements_path"]
     requirements_path = output_paths["requirements_path"]
     response_model_path = output_paths["response_model_path"]
+    response_authoring_path = output_paths["response_authoring_path"]
+    technical_response_model_path = output_paths["technical_response_model_path"]
+    approved_response_handoff_path = output_paths["approved_response_handoff_path"]
     assumptions_path = output_paths["assumptions_path"]
+    bidder_proof_path = output_paths["bidder_proof_path"]
     slide_pack_path = output_paths["slide_pack_path"]
     visual_plan_path = output_paths["visual_plan_path"]
     traceability_path = output_paths["traceability_path"]
     coverage_matrix_path = output_paths["coverage_matrix_path"]
+    final_submission_pack_path = output_paths["final_submission_pack_path"]
     diagram_specs_path = output_paths["diagram_specs_path"]
     specialist_sequence_path = output_paths["specialist_sequence_path"]
     red_flags_path = output_paths["red_flags_path"]
     red_team_findings_path = output_paths["red_team_findings_path"]
     workflow_status_path = output_paths["workflow_status_path"]
     extraction_review_path = output_paths["extraction_review_path"]
+    extraction_recovery_path = output_paths["extraction_recovery_path"]
+    source_pack_assessment_path = output_paths["source_pack_assessment_path"]
+    pack_merge_handoff_path = output_paths["pack_merge_handoff_path"]
+    requirement_framing_review_path = output_paths["requirement_framing_review_path"]
+    implied_requirements_handoff_path = output_paths["implied_requirements_handoff_path"]
 
     manifest_path = extracted_dir / "documents.json"
     manifest_path.write_text(json.dumps([document.public_dict() for document in documents], indent=2), encoding="utf-8")
     extraction_review_path.write_text(render_extraction_review(documents), encoding="utf-8")
+    extraction_recovery_path.write_text(json.dumps(build_extraction_recovery_assessment(documents), indent=2), encoding="utf-8")
+    source_pack_assessment_path.write_text(json.dumps(build_source_pack_assessment(documents), indent=2), encoding="utf-8")
+    requirement_framing_review_path.write_text(
+        render_requirement_framing_review(documents, source_fragments), encoding="utf-8"
+    )
     specialist_sequence_path.write_text(render_specialist_pass_sequence(specialist_passes), encoding="utf-8")
     red_flags_path.write_text(render_red_flags(red_flags), encoding="utf-8")
     workflow_status_path.write_text(
@@ -184,13 +382,23 @@ def analyze_workspace(workspace: Path, title: str | None = None) -> AnalysisResu
         technical_requirements_path=technical_requirements_path,
         requirements_path=requirements_path,
         response_model_path=response_model_path,
+        response_authoring_path=response_authoring_path,
+        technical_response_model_path=technical_response_model_path,
+        approved_response_handoff_path=approved_response_handoff_path,
         assumptions_path=assumptions_path,
+        bidder_proof_path=bidder_proof_path,
         slide_pack_path=slide_pack_path,
         visual_plan_path=visual_plan_path,
         traceability_path=traceability_path,
         coverage_matrix_path=coverage_matrix_path,
+        final_submission_pack_path=final_submission_pack_path,
         diagram_specs_path=diagram_specs_path,
         specialist_sequence_path=specialist_sequence_path,
+        extraction_recovery_path=extraction_recovery_path,
+        source_pack_assessment_path=source_pack_assessment_path,
+        pack_merge_handoff_path=pack_merge_handoff_path,
+        requirement_framing_review_path=requirement_framing_review_path,
+        implied_requirements_handoff_path=implied_requirements_handoff_path,
         red_flags_path=red_flags_path,
         red_team_findings_path=red_team_findings_path,
         workflow_status_path=workflow_status_path,
@@ -198,7 +406,7 @@ def analyze_workspace(workspace: Path, title: str | None = None) -> AnalysisResu
     )
 
 
-def load_requirement_review(workspace: Path) -> tuple[dict[str, object], list[Requirement]]:
+def load_requirement_review(workspace: Path) -> tuple[dict[str, object], list[Requirement], list[dict[str, object]]]:
     review_path = workspace / "working" / "technical-requirements-review.json"
     fragments_path = workspace / "working" / "extracted" / "evidence-fragments.json"
     if not review_path.exists():
@@ -211,7 +419,7 @@ def load_requirement_review(workspace: Path) -> tuple[dict[str, object], list[Re
     if not isinstance(review, dict) or not isinstance(source_fragments, list):
         raise RuntimeError("Technical requirement review must be an object and evidence fragments must be a list.")
     requirements = validate_requirement_review(review, source_fragments, review_path)
-    return review, requirements
+    return review, requirements, source_fragments
 
 
 def validate_requirement_review(
@@ -221,6 +429,12 @@ def validate_requirement_review(
         raise RuntimeError(f"Unsupported technical requirement review schema in {review_path}.")
     if review.get("review_status") != "completed":
         raise RuntimeError(f"Complete {review_path}; review_status must be completed, not unreviewed.")
+    if review.get("source_pack_assessment_acknowledged") is not True:
+        raise RuntimeError(f"Complete {review_path}; acknowledge the Phase 1 source-pack assessment before approving requirement framing.")
+    pack_merge_notes = review.get("pack_merge_notes")
+    if not isinstance(pack_merge_notes, str) or not pack_merge_notes.strip():
+        raise RuntimeError(f"Complete {review_path}; record source-pack assessment merge notes before approving requirement framing.")
+    validate_review_batches(review, source_fragments, review_path)
 
     fragment_map = {str(item.get("fragment_id")): item for item in source_fragments if isinstance(item, dict)}
     dispositions = review.get("fragment_dispositions")
@@ -311,6 +525,38 @@ def validate_requirement_review(
         }
         if status == "active" and not source_classes.intersection(technical_source_classes):
             raise RuntimeError(f"Complete {review_path}; active requirement {req_id} needs technical source evidence.")
+        signal_source_fragment_ids: list[str] = []
+        why_it_is_implied: str | None = None
+        evaluator_concern: str | None = None
+        response_implication: str | None = None
+        if kind == "implied":
+            raw_signal_source_fragment_ids = item.get("signal_source_fragment_ids")
+            if not isinstance(raw_signal_source_fragment_ids, list) or not raw_signal_source_fragment_ids:
+                raise RuntimeError(
+                    f"Complete {review_path}; implied requirement {req_id} signal_source_fragment_ids must be a non-empty list."
+                )
+            if any(not isinstance(value, str) or not value.strip() for value in raw_signal_source_fragment_ids):
+                raise RuntimeError(
+                    f"Complete {review_path}; implied requirement {req_id} signal_source_fragment_ids must be text."
+                )
+            signal_source_fragment_ids = [value.strip() for value in raw_signal_source_fragment_ids]
+            if any(fragment_id not in fragment_map for fragment_id in signal_source_fragment_ids):
+                raise RuntimeError(
+                    f"Complete {review_path}; implied requirement {req_id} references an unknown signal source fragment."
+                )
+            if not set(signal_source_fragment_ids).issubset(set(normalized_source_ids)):
+                raise RuntimeError(
+                    f"Complete {review_path}; implied requirement {req_id} signal_source_fragment_ids must stay within source_fragment_ids."
+                )
+            for field in ("why_it_is_implied", "evaluator_concern", "response_implication"):
+                value = item.get(field)
+                if not isinstance(value, str) or not value.strip():
+                    raise RuntimeError(
+                        f"Complete {review_path}; implied requirement {req_id} {field} must be non-empty text."
+                    )
+            why_it_is_implied = str(item.get("why_it_is_implied") or "").strip()
+            evaluator_concern = str(item.get("evaluator_concern") or "").strip()
+            response_implication = str(item.get("response_implication") or "").strip()
         seen_requirement_ids.add(req_id)
         requirement_statuses[req_id] = status
         requirement_sources.update(normalized_source_ids)
@@ -336,10 +582,14 @@ def validate_requirement_review(
                 source_path=str(first_source.get("document_path") or ""),
                 source_excerpt=str(first_source.get("text") or ""),
                 source_fragment_ids=normalized_source_ids,
+                signal_source_fragment_ids=signal_source_fragment_ids,
                 confidence=confidence,
                 client_requirement_id=(client_requirement_id.strip() if isinstance(client_requirement_id, str) else None),
                 mandatory=mandatory if isinstance(mandatory, bool) else None,
                 response_expected=(response_expected_value.strip() if isinstance(response_expected_value, str) else None),
+                why_it_is_implied=why_it_is_implied,
+                evaluator_concern=evaluator_concern,
+                response_implication=response_implication,
                 status=status,
             )
         )
@@ -503,6 +753,8 @@ def load_documents_from_manifest(workspace: Path) -> list[DocumentRecord]:
                 status=str(item.get("status", "placeholder")),
                 content=str(item.get("content", "")),
                 extraction_method=str(item.get("extraction_method", "unknown")),
+                extraction_recovery_mode=str(item.get("extraction_recovery_mode", "blocked")),
+                extraction_confidence=str(item.get("extraction_confidence", "blocked")),
                 artifact_path=str(item.get("artifact_path")) if item.get("artifact_path") else None,
                 structured_artifact_path=str(item.get("structured_artifact_path")) if item.get("structured_artifact_path") else None,
             )
@@ -561,8 +813,9 @@ def run_phase(workspace: Path, phase: str) -> PhaseRunResult:
     documents = load_documents_from_manifest(workspace)
     requirements: list[Requirement] = []
     requirement_review: dict[str, object] | None = None
+    source_fragments: list[dict[str, object]] = []
     if phase == "phase_2_requirement_framing":
-        requirement_review, requirements = load_requirement_review(workspace)
+        requirement_review, requirements, source_fragments = load_requirement_review(workspace)
     output_paths = output_paths_for_workspace(workspace)
     created_paths: list[Path] = []
     model_title = status.get("title")
@@ -572,11 +825,21 @@ def run_phase(workspace: Path, phase: str) -> PhaseRunResult:
         if requirement_review is None:
             raise RuntimeError("Validated technical requirement review is unavailable for Phase 2.")
         response_model = response_model_to_json(approved_title, requirements)
+        source_pack_assessment = json.loads(output_paths["source_pack_assessment_path"].read_text(encoding="utf-8"))
         output_paths["technical_requirements_path"].write_text(
             json.dumps(requirement_review, indent=2), encoding="utf-8"
         )
-        output_paths["requirements_path"].write_text(render_requirements(requirements), encoding="utf-8")
+        output_paths["requirements_path"].write_text(
+            render_requirements_list_markdown(cast(list[dict[str, object]], response_model["requirements"])),
+            encoding="utf-8",
+        )
         output_paths["traceability_path"].write_text(json.dumps(traceability_payload(requirements), indent=2), encoding="utf-8")
+        output_paths["implied_requirements_handoff_path"].write_text(
+            render_implied_requirements_handoff_markdown(requirements), encoding="utf-8"
+        )
+        output_paths["pack_merge_handoff_path"].write_text(
+            render_pack_merge_handoff_markdown(source_pack_assessment, requirement_review, requirements, source_fragments), encoding="utf-8"
+        )
         save_response_model(output_paths["response_model_path"], response_model)
         created_paths.extend(
             [
@@ -584,23 +847,46 @@ def run_phase(workspace: Path, phase: str) -> PhaseRunResult:
                 output_paths["requirements_path"],
                 output_paths["traceability_path"],
                 output_paths["response_model_path"],
+                output_paths["implied_requirements_handoff_path"],
+                output_paths["pack_merge_handoff_path"],
             ]
         )
         status["candidate_requirement_count"] = len(requirements)
         status["requirement_review_status"] = "completed"
     elif phase == "phase_3_assumptions":
         response_model = load_response_model(output_paths["response_model_path"])
+        build_response_authoring(response_model)
+        build_technical_response_model(response_model)
         build_assumptions(response_model)
+        output_paths["response_authoring_path"].write_text(
+            render_response_authoring_markdown(response_model), encoding="utf-8"
+        )
+        output_paths["technical_response_model_path"].write_text(
+            render_technical_response_model_markdown(response_model), encoding="utf-8"
+        )
+        output_paths["approved_response_handoff_path"].write_text(
+            render_approved_response_handoff_markdown(response_model), encoding="utf-8"
+        )
         output_paths["assumptions_path"].write_text(render_assumptions_markdown(response_model), encoding="utf-8")
         save_response_model(output_paths["response_model_path"], response_model)
-        created_paths.append(output_paths["assumptions_path"])
+        created_paths.extend(
+            [
+                output_paths["response_authoring_path"],
+                output_paths["technical_response_model_path"],
+                output_paths["approved_response_handoff_path"],
+                output_paths["assumptions_path"],
+            ]
+        )
     elif phase == "phase_4_slide_strategy_and_drafting":
         response_model = load_response_model(output_paths["response_model_path"])
         validate_response_model(response_model, output_paths["response_model_path"])
+        validate_response_authoring(response_model, output_paths["response_model_path"])
+        validate_technical_response_model(response_model, output_paths["response_model_path"])
         build_slide_specs(response_model)
         output_paths["slide_pack_path"].write_text(render_slide_pack_markdown(response_model), encoding="utf-8")
+        output_paths["bidder_proof_path"].write_text(render_bidder_proof_markdown(response_model), encoding="utf-8")
         save_response_model(output_paths["response_model_path"], response_model)
-        created_paths.append(output_paths["slide_pack_path"])
+        created_paths.extend([output_paths["slide_pack_path"], output_paths["bidder_proof_path"]])
     elif phase == "phase_5_visuals_and_diagrams":
         response_model = load_response_model(output_paths["response_model_path"])
         build_diagram_specs(response_model)
@@ -659,18 +945,20 @@ def run_phase(workspace: Path, phase: str) -> PhaseRunResult:
 
 def build_specialist_pass_sequence() -> list[SpecialistPass]:
     return [
-        SpecialistPass(1, "phase_1_workspace_and_extraction_review", "RFP Architect", "Atlas", "Gate the workspace before specialist drafting starts and decide whether specialist work may begin.", ["working/extracted/documents.json", "working/extracted/*.md", "working/extracted/*.json", "outputs/review/extraction-review.md", "outputs/review/red-flags.md", "outputs/review/workflow-status.json"], "Go/no-go for specialist drafting"),
-        SpecialistPass(2, "phase_2_requirement_framing", "Requirements Analyst", "Scribe", "Classify every source fragment and normalize explicit requirements without keyword matching.", ["working/extracted/documents.json", "working/extracted/evidence-fragments.json", "working/extracted/*.md", "working/extracted/*.json", "working/technical-requirements-review.json", "outputs/review/extraction-review.md"], "Complete fragment dispositions and authoritative explicit requirements"),
-        SpecialistPass(3, "phase_2_requirement_framing", "Implied Requirements Analyst", "Signal", "Review classified evidence for grounded implied requirements and complete the validated handoff.", ["working/extracted/evidence-fragments.json", "working/extracted/*.md", "working/extracted/*.json", "working/technical-requirements-review.json"], "Grounded implied requirements and completed Phase 2 review"),
-        SpecialistPass(4, "phase_3_assumptions", "RFP Architect", "Atlas", "Review and approve the response decisions that later specialists may use.", ["outputs/technical-requirements.json", "outputs/traceability.json", "outputs/response-model.json"], "LLM-authored, evidence-linked response decisions"),
-        SpecialistPass(5, "phase_3_assumptions", "Assumptions Guardian", "Shield", "Author only assumptions grounded in approved response decisions and their evidence.", ["outputs/response-model.json", "outputs/traceability.json"], "Grounded assumptions or an explicitly empty list"),
-        SpecialistPass(6, "phase_4_slide_strategy_and_drafting", "Slide Strategist", "Forge", "Own the slide sequence, narrative, and response-ready slide wording.", ["outputs/response-model.json", "outputs/assumptions.md", "outputs/traceability.json", "outputs/slide-pack.md"], "LLM-authored slide pack with complete requirement links"),
-        SpecialistPass(7, "phase_5_visuals_and_diagrams", "Visual Strategist", "Lens", "Record one traceable visual or content-only decision for every approved slide.", ["outputs/response-model.json", "outputs/slide-pack.md"], "Approved visual_decisions only; no diagram implementation"),
-        SpecialistPass(8, "phase_5_visuals_and_diagrams", "Diagram Architect", "Vector", "Implement only approved visual decisions as traceable diagram specs.", ["outputs/response-model.json"], "LLM-authored diagram specs for deterministic rendering"),
-        SpecialistPass(9, "phase_6_red_team_and_revision", "Coverage Mapper", "Ledger", "Judge every requirement against exact evidence in the actual final slide pack.", ["outputs/response-model.json", "outputs/slide-pack.md", "outputs/traceability.json"], "Structured semantic coverage review with exact slide quotations"),
-        SpecialistPass(10, "phase_6_red_team_and_revision", "Response Red Team", "Anvil", "Challenge unsupported claims, weak slides, and missing evidence without mutating approved artifacts; route corrections through reopen-phase.", ["outputs/response-model.json", "outputs/slide-pack.md", "outputs/visual-plan.md", "outputs/review/red-flags.md"], "Structured findings resolved through an explicitly reopened owning phase or marked not applicable"),
-        SpecialistPass(11, "phase_6_red_team_and_revision", "Red-Flag Auditor", "Beacon", "Own the separate structured blocker, warning, and note audit before human review.", ["outputs/response-model.json", "outputs/coverage-matrix.md", "outputs/review/red-team-findings.md", "outputs/traceability.json"], "Preserved red_flag_audit readiness record"),
-        SpecialistPass(12, "phase_6_red_team_and_revision", "RFP Architect", "Atlas", "Perform the final readiness gate and decide the next action for the human operator.", ["outputs/response-model.json", "outputs/review/workflow-status.json", "outputs/review/red-flags.md", "outputs/coverage-matrix.md", "outputs/review/red-team-findings.md"], "Final readiness judgment and next action"),
+        SpecialistPass(1, "phase_1_workspace_and_extraction_review", "Solution Architect", "Helix", "Gate the workspace before specialist drafting starts and decide whether specialist work may begin.", ["working/extracted/documents.json", "working/extracted/*.md", "working/extracted/*.json", "outputs/review/extraction-review.md", "outputs/review/extraction-recovery.json", "outputs/review/source-pack-assessment.json", "outputs/review/red-flags.md", "outputs/review/workflow-status.json"], "Go/no-go for specialist drafting"),
+        SpecialistPass(2, "phase_2_requirement_framing", "Requirements Analyst", "Scribe", "Classify every source fragment and normalize explicit requirements without keyword matching.", ["working/extracted/documents.json", "working/extracted/evidence-fragments.json", "working/extracted/*.md", "working/extracted/*.json", "working/technical-requirements-review.json", "outputs/review/extraction-review.md", "outputs/review/extraction-recovery.json", "outputs/review/source-pack-assessment.json"], "Complete fragment dispositions and authoritative explicit requirements"),
+        SpecialistPass(3, "phase_2_requirement_framing", "Implied Requirements Analyst", "Signal", "Review classified evidence for grounded implied requirements and complete the validated handoff.", ["working/extracted/evidence-fragments.json", "working/extracted/*.md", "working/extracted/*.json", "working/technical-requirements-review.json", "outputs/review/extraction-recovery.json", "outputs/review/source-pack-assessment.json"], "Grounded implied requirements and completed Phase 2 review"),
+        SpecialistPass(4, "phase_3_assumptions", "Solution Architect", "Helix", "Own evidence-backed response decisions and the reviewed technical response model before slide drafting begins.", ["outputs/technical-requirements.json", "outputs/review/implied-requirements-handoff.md", "outputs/review/pack-merge-handoff.md", "outputs/traceability.json", "outputs/response-model.json", "outputs/technical-response-model.md"], "LLM-authored response decisions and reviewed technical response model"),
+        SpecialistPass(5, "phase_3_assumptions", "Response Author", "Quill", "Transform approved solution decisions into bidder-answer language for every active requirement.", ["outputs/technical-requirements.json", "outputs/review/implied-requirements-handoff.md", "outputs/review/pack-merge-handoff.md", "outputs/response-model.json", "outputs/technical-response-model.md", "outputs/response-authoring.md"], "LLM-authored bidder-answer response_authoring entries"),
+        SpecialistPass(6, "phase_3_assumptions", "Assumptions Guardian", "Shield", "Author only assumptions grounded in approved response decisions and their evidence.", ["outputs/review/implied-requirements-handoff.md", "outputs/review/pack-merge-handoff.md", "outputs/response-model.json", "outputs/response-authoring.md", "outputs/technical-response-model.md", "outputs/traceability.json"], "Grounded assumptions or an explicitly empty list"),
+        SpecialistPass(7, "phase_4_slide_strategy_and_drafting", "Slide Strategist", "Forge", "Own the slide sequence, narrative, and response-ready slide wording.", ["outputs/review/approved-response-handoff.md", "outputs/review/implied-requirements-handoff.md", "outputs/review/pack-merge-handoff.md", "outputs/response-model.json", "outputs/assumptions.md", "outputs/traceability.json", "outputs/slide-pack.md"], "LLM-authored slide pack with complete requirement links"),
+        SpecialistPass(8, "phase_4_slide_strategy_and_drafting", "Bidder Proof Mapper", "Proof", "Map bidder-owned proof needs to exact slides, approved decisions, and explicit insertion placeholders.", ["outputs/review/approved-response-handoff.md", "outputs/review/implied-requirements-handoff.md", "outputs/review/pack-merge-handoff.md", "outputs/response-model.json", "outputs/technical-response-model.md", "outputs/slide-pack.md", "outputs/bidder-proof.md"], "Completed bidder_input_requirements and bidder-proof insertion map"),
+        SpecialistPass(9, "phase_5_visuals_and_diagrams", "Visual Strategist", "Lens", "Record one traceable visual or content-only decision for every approved slide.", ["outputs/review/approved-response-handoff.md", "outputs/review/implied-requirements-handoff.md", "outputs/review/pack-merge-handoff.md", "outputs/response-model.json", "outputs/slide-pack.md"], "Approved visual_decisions only; no diagram implementation"),
+        SpecialistPass(10, "phase_5_visuals_and_diagrams", "Diagram Architect", "Vector", "Implement only approved visual decisions as traceable diagram specs.", ["outputs/review/approved-response-handoff.md", "outputs/response-model.json"], "LLM-authored diagram specs for deterministic rendering"),
+        SpecialistPass(11, "phase_6_red_team_and_revision", "Coverage Mapper", "Ledger", "Judge every requirement against exact evidence in the actual final slide pack.", ["outputs/review/approved-response-handoff.md", "outputs/response-model.json", "outputs/slide-pack.md", "outputs/traceability.json"], "Structured semantic coverage review with exact slide quotations"),
+        SpecialistPass(12, "phase_6_red_team_and_revision", "Response Red Team", "Anvil", "Challenge unsupported claims, weak slides, and missing evidence without mutating approved artifacts; route corrections through reopen-phase.", ["outputs/review/approved-response-handoff.md", "outputs/response-model.json", "outputs/slide-pack.md", "outputs/visual-plan.md", "outputs/review/red-flags.md"], "Structured findings resolved through an explicitly reopened owning phase or marked not applicable"),
+        SpecialistPass(13, "phase_6_red_team_and_revision", "Red-Flag Auditor", "Beacon", "Own the separate structured blocker, warning, and note audit before human review.", ["outputs/review/approved-response-handoff.md", "outputs/response-model.json", "outputs/coverage-matrix.md", "outputs/review/red-team-findings.md", "outputs/traceability.json"], "Preserved red_flag_audit readiness record"),
+        SpecialistPass(14, "phase_6_red_team_and_revision", "Solution Architect", "Helix", "Perform the final readiness gate and decide the next action for the human operator.", ["outputs/review/approved-response-handoff.md", "outputs/response-model.json", "outputs/review/workflow-status.json", "outputs/review/red-flags.md", "outputs/coverage-matrix.md", "outputs/review/red-team-findings.md"], "Final readiness judgment and next action"),
     ]
 
 
@@ -697,6 +985,19 @@ def build_preparation_red_flags(
             )
         )
 
+    for document in documents:
+        if document.status == "extracted" and document.extraction_recovery_mode != "native-text":
+            flags.append(
+                RedFlag(
+                    severity="warning",
+                    title="Extraction recovery path in use",
+                    detail=(
+                        f"{Path(document.path).name} used {document.extraction_recovery_mode}. "
+                        "Review outputs/review/extraction-recovery.json before approving Phase 1."
+                    ),
+                )
+            )
+
     if documents and not source_fragments:
         flags.append(
             RedFlag(
@@ -722,9 +1023,10 @@ def build_workflow_status(
         "workspace": str(workspace),
         "workflow_mode": "vscode-copilot",
         "proposal_drafting_status": "segmented_editor_workflow",
+        "final_submission_pack_path": str(output_paths_for_workspace(workspace)["final_submission_pack_path"]),
         "current_phase": "phase_1_workspace_and_extraction_review",
-        "current_agent": "Atlas",
-        "current_agent_role": "RFP Architect",
+        "current_agent": "Helix",
+        "current_agent_role": "Solution Architect",
         "phase_state": "completed_pending_approval",
         "completed_phases": ["phase_1_workspace_and_extraction_review"],
         "approved_phases": [],
@@ -735,6 +1037,14 @@ def build_workflow_status(
         "source_fragment_count": len(source_fragments),
         "candidate_requirement_count": 0,
         "requirement_review_status": "unreviewed",
+        "workflow_complete": False,
+        "submission_ready_candidate": False,
+        "final_ready": False,
+        "readiness_contract": {
+            "workflow_complete": "All runtime phases are approved.",
+            "submission_ready_candidate": "The reviewed response content passed coverage, bidder-proof, and final audit checks.",
+            "final_ready": "The canonical outputs/final-submission-pack.md artifact exists and matches the approved Phase 6 seal.",
+        },
         "blocking_red_flag_count": sum(1 for flag in red_flags if flag.severity == "blocking"),
         "warning_red_flag_count": sum(1 for flag in red_flags if flag.severity != "blocking"),
         "next_steps": workflow_next_steps(
@@ -743,19 +1053,6 @@ def build_workflow_status(
             awaiting_approval=True,
         ),
     }
-
-
-def unique_requirement_categories(requirements: list[Requirement]) -> list[str]:
-    seen: set[str] = set()
-    ordered: list[str] = []
-    for requirement in requirements:
-        if requirement.category in seen:
-            continue
-        seen.add(requirement.category)
-        ordered.append(requirement.category)
-    return ordered
-
-
 def render_extraction_review(documents: list[DocumentRecord]) -> str:
     lines = [
         "Extraction Review\n",
@@ -764,9 +1061,11 @@ def render_extraction_review(documents: list[DocumentRecord]) -> str:
         "Read order:",
         "1. working/extracted/documents.json",
         "2. working/extracted/evidence-fragments.json",
-        "3. each extracted markdown artifact in order",
-        "4. each extracted structured json artifact when tables or structure matter",
-        "5. working/technical-requirements-review.json after Phase 1 approval",
+        "3. outputs/review/extraction-recovery.json",
+        "4. outputs/review/source-pack-assessment.json",
+        "5. each extracted markdown artifact in order",
+        "6. each extracted structured json artifact when tables or structure matter",
+        "7. working/technical-requirements-review.json after Phase 1 approval",
         "",
         "Document checklist:",
     ]
@@ -778,6 +1077,8 @@ def render_extraction_review(documents: list[DocumentRecord]) -> str:
         preview = next((line.strip() for line in document.content.splitlines() if line.strip()), "")[:160]
         lines.append(f"- {index}. {Path(document.path).name}")
         lines.append(f"  - extraction method: {document.extraction_method}")
+        lines.append(f"  - recovery mode: {document.extraction_recovery_mode}")
+        lines.append(f"  - extraction confidence: {document.extraction_confidence}")
         lines.append(f"  - markdown artifact: {artifact}")
         lines.append(f"  - structured artifact: {structured}")
         lines.append(f"  - status: {document.status}")
@@ -787,45 +1088,68 @@ def render_extraction_review(documents: list[DocumentRecord]) -> str:
     lines.append("Review rules:")
     lines.append("- do not summarize requirements before reading the extracted markdown artifacts")
     lines.append("- if structured json exists, use it for tables, lists, and document hierarchy")
+    lines.append("- complete outputs/review/extraction-recovery.json before Phase 1 approval so every recovery path is explicitly accepted, blocked, or sent for follow-up")
     lines.append("- Phase 2 must classify every evidence fragment by meaning and context; do not use a hardcoded requirement-word list")
     lines.append("- if any file remained a placeholder, carry it forward as a blocker or warning")
     return "\n".join(lines).strip() + "\n"
 
 
-def render_requirements(requirements: Iterable[Requirement]) -> str:
-    lines = ["Requirements\n"]
-    requirements = list(requirements)
-    if not requirements:
-        lines.append("No explicit requirement sentences were extracted.\n")
-        return "\n".join(lines)
-
-    explicit = [item for item in requirements if item.kind == "explicit"]
-    implied = [item for item in requirements if item.kind == "implied"]
-    for heading, items in (("Explicit requirements", explicit), ("Implied requirements", implied)):
-        if not items:
-            continue
-        lines.append(heading)
-        lines.append("")
-        for requirement in items:
-            lines.append(f"{requirement.req_id} | {requirement.kind} | {requirement.category} | {requirement.text}")
-            lines.append(f"  Source: {requirement.source_path}")
-            lines.append("")
+def render_requirement_framing_review(
+    documents: list[DocumentRecord], source_fragments: list[dict[str, object]]
+) -> str:
+    review_batches = build_requirement_review_batches(source_fragments)
+    lines = [
+        "Requirement Framing Review\n",
+        "Use this artifact to work through Phase 2 in neutral source order without semantic bootstrap hints.",
+        "",
+        "Read before editing working/technical-requirements-review.json:",
+        "1. outputs/review/source-pack-assessment.json",
+        "2. outputs/review/extraction-recovery.json",
+        "3. working/extracted/documents.json",
+        "4. working/extracted/evidence-fragments.json",
+        "5. the extracted markdown and structured artifacts for the current batch's document",
+        "6. this review guide together with working/technical-requirements-review.json",
+        "",
+        "Phase 2 operator rules:",
+        "- keep requirement meaning fully agent-authored",
+        "- use review_batches only for progress and reading order",
+        "- do not add suggested classifications, candidate requirements, priorities, or bootstrap review clusters to review_batches",
+        "- carry Phase 1 merge guidance forward into source_pack_assessment_acknowledged and pack_merge_notes",
+        "- finish both explicit and implied requirement passes before setting review_status to completed",
+        "",
+        f"Documents in scope: {len(documents)}",
+        f"Evidence fragments in scope: {len(source_fragments)}",
+        f"Review batches: {len(review_batches)}",
+        "",
+        "Suggested review workflow:",
+        "- complete one batch at a time in source order",
+        "- mark the batch in_progress while reading its evidence",
+        "- classify each listed fragment in fragment_dispositions from meaning and context",
+        "- keep client Q&A and implied expectations separate from explicit requirements",
+        "- mark the batch completed only after every listed fragment has a reviewed disposition",
+        "",
+        "Batch queue:",
+    ]
+    if not review_batches:
+        lines.append("- No source fragments were extracted for Phase 2 review.")
+        return "\n".join(lines).strip() + "\n"
+    document_names = {document.path: Path(document.path).name for document in documents}
+    for batch in review_batches:
+        batch_id = str(batch.get("batch_id") or "BATCH-???")
+        document_path = str(batch.get("document_path") or "")
+        display_name = document_names.get(document_path, Path(document_path).name or document_path)
+        raw_fragment_ids = batch.get("fragment_ids")
+        fragment_ids = ", ".join(str(value) for value in raw_fragment_ids) if isinstance(raw_fragment_ids, list) else "None"
+        lines.extend(
+            [
+                f"- {batch_id} | {display_name}",
+                f"  - review status: {batch.get('review_status', 'unreviewed')}",
+                f"  - line span: {batch.get('line_start', '?')} to {batch.get('line_end', '?')}",
+                f"  - fragment count: {batch.get('fragment_count', 0)}",
+                f"  - fragment IDs: {fragment_ids}",
+            ]
+        )
     return "\n".join(lines).strip() + "\n"
-
-
-def render_coverage_matrix(rows: Iterable[CoverageRow]) -> str:
-    lines = ["Coverage Matrix\n"]
-    rows = list(rows)
-    if not rows:
-        lines.append("No extracted requirements were available to map.\n")
-        return "\n".join(lines)
-    for row in rows:
-        lines.append(f"{row.req_id} | {row.category} | {row.status} | {row.evidence}")
-        lines.append(f"  Requirement: {row.requirement}")
-        lines.append("")
-    return "\n".join(lines).strip() + "\n"
-
-
 def render_specialist_pass_sequence(passes: Iterable[SpecialistPass]) -> str:
     lines = ["Specialist Pass Sequence\n"]
     for item in passes:

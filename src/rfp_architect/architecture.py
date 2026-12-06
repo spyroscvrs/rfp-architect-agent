@@ -10,6 +10,16 @@ from .models import CoverageRow, Requirement
 
 MERMAID_NODE_ID_PATTERN = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
 MERMAID_CONTROL_PATTERN = re.compile(r"[\r\n`<>\[\]{}()|;]")
+META_DRAFTING_PATTERNS = (
+    re.compile(r"\bthe response should\b", flags=re.IGNORECASE),
+    re.compile(r"\bthe response must\b", flags=re.IGNORECASE),
+    re.compile(r"\bthe bid should\b", flags=re.IGNORECASE),
+    re.compile(r"\bthe bid must\b", flags=re.IGNORECASE),
+    re.compile(r"\bthe bidder should\b", flags=re.IGNORECASE),
+    re.compile(r"\bthe bidder must\b", flags=re.IGNORECASE),
+    re.compile(r"\ba viable bid\b", flags=re.IGNORECASE),
+    re.compile(r"\bmight proceed\b", flags=re.IGNORECASE),
+)
 
 
 
@@ -22,7 +32,15 @@ def requirement_to_dict(requirement: Requirement) -> dict[str, Any]:
         "source_path": requirement.source_path,
         "source_excerpt": requirement.source_excerpt,
         "source_fragment_ids": requirement.source_fragment_ids,
+        "signal_source_fragment_ids": requirement.signal_source_fragment_ids,
         "confidence": requirement.confidence,
+        "client_requirement_id": requirement.client_requirement_id,
+        "mandatory": requirement.mandatory,
+        "response_expected": requirement.response_expected,
+        "why_it_is_implied": requirement.why_it_is_implied,
+        "evaluator_concern": requirement.evaluator_concern,
+        "response_implication": requirement.response_implication,
+        "status": requirement.status,
     }
 
 
@@ -46,6 +64,53 @@ def response_model_to_json(title: str, requirements: Iterable[Requirement]) -> d
             "review_status_options": ["approved"],
         },
         "response_decisions": [],
+        "response_authoring_contract": {
+            "required_item_fields": [
+                "authoring_id",
+                "requirement_id",
+                "approved_decision_ids",
+                "answer_narrative",
+                "delivery_commitment",
+                "technical_position",
+                "risks_or_dependencies_exposed",
+            ]
+        },
+        "response_authoring": [],
+        "technical_response_model_contract": {
+            "required_fields": [
+                "review_status",
+                "solution_scope",
+                "target_architecture",
+                "integration_approach",
+                "security_and_residency",
+                "migration_and_transition",
+                "support_operating_model",
+                "delivery_plan",
+                "assumptions_and_gaps",
+                "bidder_inputs_required",
+            ],
+            "review_status_options": ["completed"],
+            "bidder_input_item_fields": [
+                "input_id",
+                "description",
+                "rationale",
+                "linked_requirement_ids",
+                "linked_decision_ids",
+                "resolution_guidance",
+            ],
+        },
+        "technical_response_model": {
+            "review_status": "unreviewed",
+            "solution_scope": "",
+            "target_architecture": "",
+            "integration_approach": "",
+            "security_and_residency": "",
+            "migration_and_transition": "",
+            "support_operating_model": "",
+            "delivery_plan": "",
+            "assumptions_and_gaps": "",
+            "bidder_inputs_required": [],
+        },
         "assumption_contract": {
             "required_item_fields": [
                 "assumption_id",
@@ -57,6 +122,22 @@ def response_model_to_json(title: str, requirements: Iterable[Requirement]) -> d
             ]
         },
         "assumptions": [],
+        "bidder_input_contract": {
+            "required_item_fields": [
+                "input_id",
+                "description",
+                "evidence_type",
+                "linked_requirement_ids",
+                "linked_decision_ids",
+                "placeholder_token",
+                "insertion_instructions",
+                "applies_to_slide_numbers",
+                "status",
+                "resolution",
+            ],
+            "status_options": ["required", "resolved", "not_applicable"],
+        },
+        "bidder_input_requirements": [],
         "slide_contract": {
             "required_item_fields": [
                 "slide_number",
@@ -84,6 +165,25 @@ def response_model_to_json(title: str, requirements: Iterable[Requirement]) -> d
                 "review_status",
             ],
             "review_status_options": ["approved"],
+        },
+        "visual_strategy_review_contract": {
+            "required_fields": [
+                "review_status",
+                "overall_strategy",
+                "supplemental_visual_notes",
+                "diagram_set_sufficiency_rationale",
+                "alternative_visual_options_reviewed",
+                "why_all_content_only_is_acceptable",
+            ],
+            "review_status_options": ["completed"],
+        },
+        "visual_strategy_review": {
+            "review_status": "unreviewed",
+            "overall_strategy": "",
+            "supplemental_visual_notes": "",
+            "diagram_set_sufficiency_rationale": "",
+            "alternative_visual_options_reviewed": "",
+            "why_all_content_only_is_acceptable": "",
         },
         "visual_decisions": [],
         "diagram_contract": {
@@ -176,7 +276,7 @@ def save_response_model(path: Path, model: dict[str, object]) -> Path:
 def validate_response_model(model: dict[str, object], model_path: Path) -> None:
     if model.get("response_review_status") != "completed":
         raise RuntimeError(
-            f"Complete the RFP Architect response-design review in {model_path}; response_review_status must be completed."
+            f"Complete the Solution Architect / Response Author semantic-authoring review in {model_path}; response_review_status must be completed."
         )
 
     requirements = as_requirement_dicts(model)
@@ -244,6 +344,128 @@ def validate_response_model(model: dict[str, object], model_path: Path) -> None:
         raise RuntimeError(
             f"Complete {model_path}; requirements without an approved response decision: {', '.join(missing_requirement_ids)}."
         )
+
+
+def validate_response_authoring(model: dict[str, object], model_path: Path) -> None:
+    payload = model.get("response_authoring")
+    if not isinstance(payload, list):
+        raise RuntimeError(f"Complete {model_path}; response_authoring must be a list.")
+    requirement_map = {str(item.get("req_id") or ""): item for item in as_requirement_dicts(model)}
+    decision_map = approved_decision_map(model)
+    seen_ids: set[str] = set()
+    covered_requirement_ids: set[str] = set()
+    for item in payload:
+        if not isinstance(item, dict):
+            raise RuntimeError(f"Complete {model_path}; every response authoring item must be an object.")
+        raw_authoring_id = item.get("authoring_id")
+        authoring_id = raw_authoring_id.strip() if isinstance(raw_authoring_id, str) else ""
+        requirement_id = str(item.get("requirement_id") or "").strip()
+        if not authoring_id or authoring_id in seen_ids:
+            raise RuntimeError(f"Complete {model_path}; response authoring IDs must be present and unique.")
+        if requirement_id not in requirement_map:
+            raise RuntimeError(f"Complete {model_path}; response authoring {authoring_id} references an unknown requirement.")
+        approved_decision_ids = item.get("approved_decision_ids")
+        if not isinstance(approved_decision_ids, list) or not approved_decision_ids:
+            raise RuntimeError(f"Complete {model_path}; response authoring {authoring_id} needs approved_decision_ids.")
+        normalized_decision_ids = []
+        for value in approved_decision_ids:
+            if not isinstance(value, str) or not value.strip():
+                raise RuntimeError(f"Complete {model_path}; response authoring {authoring_id} approved_decision_ids must be text.")
+            normalized_decision_ids.append(value.strip())
+        unknown_decisions = [value for value in normalized_decision_ids if value not in decision_map]
+        if unknown_decisions:
+            raise RuntimeError(
+                f"Complete {model_path}; response authoring {authoring_id} references an unknown response decision: {', '.join(unknown_decisions)}."
+            )
+        decision_requirement_ids = {
+            str(linked_requirement_id)
+            for decision_id in normalized_decision_ids
+            for linked_requirement_id in decision_map[decision_id].get("source_requirement_ids") or []
+        }
+        if requirement_id not in decision_requirement_ids:
+            raise RuntimeError(
+                f"Complete {model_path}; response authoring {authoring_id} requirement_id is not supported by its approved decisions."
+            )
+        for field in ("answer_narrative", "delivery_commitment", "technical_position", "risks_or_dependencies_exposed"):
+            value = item.get(field)
+            if not isinstance(value, str) or not value.strip():
+                raise RuntimeError(f"Complete {model_path}; response authoring {authoring_id} {field} must be non-empty text.")
+            meta_match = first_meta_drafting_match(value)
+            if meta_match:
+                raise RuntimeError(
+                    f"Complete {model_path}; response authoring {authoring_id} contains meta drafting language ({meta_match!r})."
+                )
+        seen_ids.add(authoring_id)
+        covered_requirement_ids.add(requirement_id)
+    missing_requirement_ids = sorted(set(requirement_map) - covered_requirement_ids)
+    if missing_requirement_ids:
+        raise RuntimeError(
+            f"Complete {model_path}; requirements without response authoring: {', '.join(missing_requirement_ids)}."
+        )
+
+
+def validate_technical_response_model(model: dict[str, object], model_path: Path) -> None:
+    payload = model.get("technical_response_model")
+    if not isinstance(payload, dict):
+        raise RuntimeError(f"Complete {model_path}; technical_response_model must be an object.")
+    if payload.get("review_status") != "completed":
+        raise RuntimeError(f"Complete {model_path}; technical response model review_status must be completed.")
+    required_text_fields = (
+        "solution_scope",
+        "target_architecture",
+        "integration_approach",
+        "security_and_residency",
+        "migration_and_transition",
+        "support_operating_model",
+        "delivery_plan",
+        "assumptions_and_gaps",
+    )
+    for field in required_text_fields:
+        value = payload.get(field)
+        if not isinstance(value, str) or not value.strip():
+            raise RuntimeError(f"Complete {model_path}; technical_response_model {field} must be non-empty text.")
+        meta_match = first_meta_drafting_match(value)
+        if meta_match:
+            raise RuntimeError(
+                f"Complete {model_path}; technical_response_model {field} contains meta drafting language ({meta_match!r})."
+            )
+    bidder_inputs_required = payload.get("bidder_inputs_required")
+    if not isinstance(bidder_inputs_required, list):
+        raise RuntimeError(f"Complete {model_path}; technical_response_model bidder_inputs_required must be a list.")
+    requirement_map = {str(item.get("req_id") or ""): item for item in as_requirement_dicts(model)}
+    decision_map = approved_decision_map(model)
+    seen_input_ids: set[str] = set()
+    for item in bidder_inputs_required:
+        if not isinstance(item, dict):
+            raise RuntimeError(f"Complete {model_path}; each technical response bidder input must be an object.")
+        input_id = str(item.get("input_id") or "").strip()
+        if not input_id or input_id in seen_input_ids:
+            raise RuntimeError(f"Complete {model_path}; technical response bidder input IDs must be non-empty and unique.")
+        for field in ("description", "rationale", "resolution_guidance"):
+            value = item.get(field)
+            if not isinstance(value, str) or not value.strip():
+                raise RuntimeError(f"Complete {model_path}; technical response bidder input {input_id} {field} must be text.")
+        linked_requirement_ids = item.get("linked_requirement_ids")
+        if not isinstance(linked_requirement_ids, list) or any(
+            not isinstance(value, str) or not value.strip() for value in linked_requirement_ids
+        ):
+            raise RuntimeError(f"Complete {model_path}; technical response bidder input {input_id} linked_requirement_ids must be text.")
+        unknown_requirement_ids = [value for value in linked_requirement_ids if value not in requirement_map]
+        if unknown_requirement_ids:
+            raise RuntimeError(
+                f"Complete {model_path}; technical response bidder input {input_id} references unknown requirements: {', '.join(unknown_requirement_ids)}."
+            )
+        linked_decision_ids = item.get("linked_decision_ids")
+        if not isinstance(linked_decision_ids, list) or any(
+            not isinstance(value, str) or not value.strip() for value in linked_decision_ids
+        ):
+            raise RuntimeError(f"Complete {model_path}; technical response bidder input {input_id} linked_decision_ids must be text.")
+        unknown_decision_ids = [value for value in linked_decision_ids if value not in decision_map]
+        if unknown_decision_ids:
+            raise RuntimeError(
+                f"Complete {model_path}; technical response bidder input {input_id} references unknown decisions: {', '.join(unknown_decision_ids)}."
+            )
+        seen_input_ids.add(input_id)
 
 
 def validate_red_team_review(
@@ -398,6 +620,296 @@ def build_assumptions(model: dict[str, object]) -> list[dict[str, object]]:
     return assumptions
 
 
+def build_response_authoring(model: dict[str, object]) -> list[dict[str, object]]:
+    payload = model.get("response_authoring") or []
+    entries = [item for item in payload if isinstance(item, dict)] if isinstance(payload, list) else []
+    model["response_authoring"] = entries
+    return entries
+
+
+def build_technical_response_model(model: dict[str, object]) -> dict[str, object]:
+    payload = model.get("technical_response_model")
+    technical_model = payload if isinstance(payload, dict) else {}
+    technical_model.setdefault("review_status", "unreviewed")
+    technical_model.setdefault("solution_scope", "")
+    technical_model.setdefault("target_architecture", "")
+    technical_model.setdefault("integration_approach", "")
+    technical_model.setdefault("security_and_residency", "")
+    technical_model.setdefault("migration_and_transition", "")
+    technical_model.setdefault("support_operating_model", "")
+    technical_model.setdefault("delivery_plan", "")
+    technical_model.setdefault("assumptions_and_gaps", "")
+    technical_model.setdefault("bidder_inputs_required", [])
+    model["technical_response_model"] = technical_model
+    return technical_model
+
+
+def render_response_authoring_markdown(model: dict[str, object]) -> str:
+    entries = list(model.get("response_authoring") or build_response_authoring(model))
+    lines = ["Response Authoring", "", "Status: Reviewed bidder-answer narratives before slide drafting.", ""]
+    if not entries:
+        lines.append("- No response-authoring entries recorded.")
+        return "\n".join(lines).strip() + "\n"
+    for item in entries:
+        approved_decision_ids = ", ".join(str(value) for value in item.get("approved_decision_ids") or []) or "None"
+        lines.extend(
+            [
+                f"## {item.get('authoring_id', 'AUTH-???')} — {item.get('requirement_id', 'REQ-???')}",
+                f"Approved decision IDs: {approved_decision_ids}",
+                f"Answer narrative: {item.get('answer_narrative', '')}",
+                f"Delivery commitment: {item.get('delivery_commitment', '')}",
+                f"Technical position: {item.get('technical_position', '')}",
+                f"Risks or dependencies exposed: {item.get('risks_or_dependencies_exposed', '')}",
+                "",
+            ]
+        )
+    return "\n".join(lines).strip() + "\n"
+
+
+def render_technical_response_model_markdown(model: dict[str, object]) -> str:
+    technical_model = build_technical_response_model(model)
+    lines = ["Technical Response Model", "", f"Review status: {technical_model.get('review_status', 'unreviewed')}", ""]
+    lines.extend(
+        [
+            "Use this artifact for the reviewed pre-slide technical response, not as a generic placeholder.",
+            "When the approved evidence supports technical specificity, address applications, servers or runtimes, databases or storage, integrations, protocols, hosting or network boundaries, control considerations, and tradeoffs or excluded scope.",
+            "Keep every statement grounded in approved requirements, response decisions, and source fragments.",
+            "",
+        ]
+    )
+    sections = [
+        ("Solution scope", technical_model.get("solution_scope")),
+        ("Target architecture", technical_model.get("target_architecture")),
+        ("Integration approach", technical_model.get("integration_approach")),
+        ("Security and residency", technical_model.get("security_and_residency")),
+        ("Migration and transition", technical_model.get("migration_and_transition")),
+        ("Support operating model", technical_model.get("support_operating_model")),
+        ("Delivery plan", technical_model.get("delivery_plan")),
+        ("Assumptions and gaps", technical_model.get("assumptions_and_gaps")),
+    ]
+    for title, content in sections:
+        lines.extend([f"## {title}", str(content or ""), ""])
+    bidder_inputs = technical_model.get("bidder_inputs_required") or []
+    lines.append("## Bidder inputs required")
+    if not bidder_inputs:
+        lines.append("- No bidder-owned input requirements recorded.")
+    for item in bidder_inputs:
+        if not isinstance(item, dict):
+            continue
+        linked_requirements = ", ".join(str(value) for value in item.get("linked_requirement_ids") or []) or "None"
+        linked_decisions = ", ".join(str(value) for value in item.get("linked_decision_ids") or []) or "None"
+        lines.extend(
+            [
+                f"- {item.get('input_id', 'INPUT-???')}: {item.get('description', '')}",
+                f"  Rationale: {item.get('rationale', '')}",
+                f"  Linked requirement IDs: {linked_requirements}",
+                f"  Linked decision IDs: {linked_decisions}",
+                f"  Resolution guidance: {item.get('resolution_guidance', '')}",
+            ]
+        )
+    return "\n".join(lines).strip() + "\n"
+
+
+def render_approved_response_handoff_markdown(model: dict[str, object]) -> str:
+    requirements_payload = model.get("requirements")
+    decisions_payload = model.get("response_decisions")
+    authoring_payload = model.get("response_authoring")
+    assumptions_payload = model.get("assumptions")
+    requirements = [
+        item
+        for item in requirements_payload
+        if isinstance(item, dict) and item.get("status") == "active"
+    ] if isinstance(requirements_payload, list) else []
+    decisions = [
+        item
+        for item in decisions_payload
+        if isinstance(item, dict) and item.get("review_status") == "approved"
+    ] if isinstance(decisions_payload, list) else []
+    authoring_entries = [item for item in authoring_payload if isinstance(item, dict)] if isinstance(authoring_payload, list) else []
+    authoring_by_requirement = {
+        str(item.get("requirement_id") or ""): item
+        for item in authoring_entries
+        if str(item.get("requirement_id") or "")
+    }
+    technical_model = build_technical_response_model(model)
+    bidder_inputs_payload = technical_model.get("bidder_inputs_required")
+    bidder_inputs = [item for item in bidder_inputs_payload if isinstance(item, dict)] if isinstance(bidder_inputs_payload, list) else []
+    assumptions = [item for item in assumptions_payload if isinstance(item, dict)] if isinstance(assumptions_payload, list) else []
+    lines = [
+        "Approved Response Handoff\n",
+        "Use this compact Phase 3 handoff before rereading the larger response artifacts. It carries only the approved active response subset needed by slide drafting, bidder-proof mapping, visuals, and final review.",
+        "",
+        "Efficiency guidance:",
+        "- Start from this handoff in Phases 4-6.",
+        "- Open `outputs/response-model.json` only to update the owned structured section.",
+        "- Reopen the larger markdown artifacts only when you need deeper wording or traceability detail.",
+        "",
+        f"Response review status: {model.get('response_review_status') or 'unreviewed'}",
+        f"Active requirements: {len(requirements)}",
+        f"Approved response decisions: {len(decisions)}",
+        f"Response authoring entries: {len(authoring_entries)}",
+        f"Bidder input requirements: {len(bidder_inputs)}",
+        f"Assumptions: {len(assumptions)}",
+        "",
+        "Active response subset:",
+    ]
+    if not requirements:
+        lines.append("- No active requirements are currently available.")
+    for requirement in requirements:
+        req_id = str(requirement.get("req_id") or "REQ-???")
+        linked_decisions = [
+            str(item.get("decision_id") or "")
+            for item in decisions
+            if req_id in [str(value) for value in item.get("source_requirement_ids") or []]
+        ]
+        linked_decision_text = ", ".join(value for value in linked_decisions if value) or "None"
+        authoring = authoring_by_requirement.get(req_id)
+        lines.extend(
+            [
+                f"- {req_id} | {requirement.get('category') or ''} | {requirement.get('text') or ''}",
+                f"  - Approved decision IDs: {linked_decision_text}",
+            ]
+        )
+        if authoring:
+            lines.append(f"  - Answer narrative: {authoring.get('answer_narrative') or ''}")
+        response_expected = str(requirement.get("response_expected") or "").strip()
+        if response_expected:
+            lines.append(f"  - Response expected: {response_expected}")
+    lines.extend(["", "Technical response model highlights:"])
+    sections = [
+        ("Solution scope", technical_model.get("solution_scope")),
+        ("Target architecture", technical_model.get("target_architecture")),
+        ("Integration approach", technical_model.get("integration_approach")),
+        ("Security and residency", technical_model.get("security_and_residency")),
+        ("Migration and transition", technical_model.get("migration_and_transition")),
+        ("Support operating model", technical_model.get("support_operating_model")),
+        ("Delivery plan", technical_model.get("delivery_plan")),
+        ("Assumptions and gaps", technical_model.get("assumptions_and_gaps")),
+    ]
+    for title, content in sections:
+        text = str(content or "").strip()
+        if text:
+            lines.append(f"- {title}: {text}")
+    lines.append("")
+    lines.append("Bidder-owned proof still visible to later phases:")
+    if not bidder_inputs:
+        lines.append("- No bidder-owned input requirements recorded.")
+    for item in bidder_inputs:
+        linked_requirements = ", ".join(str(value) for value in item.get("linked_requirement_ids") or []) or "None"
+        lines.extend(
+            [
+                f"- {item.get('input_id', 'INPUT-???')}: {item.get('description', '')}",
+                f"  - Linked requirement IDs: {linked_requirements}",
+                f"  - Resolution guidance: {item.get('resolution_guidance', '')}",
+            ]
+        )
+    lines.append("")
+    lines.append("Protective assumptions:")
+    if not assumptions:
+        lines.append("- No approved assumptions were recorded.")
+    for item in assumptions:
+        lines.extend(
+            [
+                f"- {item.get('assumption', '')}",
+                f"  - Reasoning: {item.get('reasoning', '')}",
+            ]
+        )
+    return "\n".join(lines).strip() + "\n"
+
+
+def render_bidder_proof_markdown(model: dict[str, object]) -> str:
+    entries = model.get("bidder_input_requirements") or []
+    technical_model = model.get("technical_response_model")
+    technical_inputs = technical_model.get("bidder_inputs_required") if isinstance(technical_model, dict) else []
+    lines = [
+        "Bidder-Proof Insertion Map",
+        "",
+        "Use this artifact to track bidder-owned proof that must be inserted before any external submission.",
+        "Every entry must stay traceable to approved requirements, approved response decisions, and exact slide locations.",
+        "",
+    ]
+    if not isinstance(entries, list):
+        entries = []
+    if entries:
+        rendered_entries = entries
+    elif isinstance(technical_inputs, list) and technical_inputs:
+        rendered_entries = [
+            {
+                "input_id": str(item.get("input_id") or "INPUT-???"),
+                "description": str(item.get("description") or ""),
+                "evidence_type": "bidder-owned proof",
+                "placeholder_token": f"{{{{BIDDER_INPUT:{str(item.get('input_id') or 'INPUT-???')}}}}}",
+                "insertion_instructions": str(item.get("resolution_guidance") or ""),
+                "applies_to_slide_numbers": [],
+                "linked_requirement_ids": list(item.get("linked_requirement_ids") or []),
+                "linked_decision_ids": list(item.get("linked_decision_ids") or []),
+                "status": "required",
+                "resolution": "",
+            }
+            for item in technical_inputs
+            if isinstance(item, dict)
+        ]
+    else:
+        rendered_entries = []
+    if not rendered_entries:
+        lines.append("- No bidder-proof insertion entries recorded.")
+        return "\n".join(lines).strip() + "\n"
+    for item in rendered_entries:
+        if not isinstance(item, dict):
+            continue
+        linked_requirements = ", ".join(str(value) for value in item.get("linked_requirement_ids") or []) or "None"
+        linked_decisions = ", ".join(str(value) for value in item.get("linked_decision_ids") or []) or "None"
+        slide_numbers = ", ".join(str(value) for value in item.get("applies_to_slide_numbers") or []) or "None"
+        status = str(item.get("status") or "required")
+        status_text = "bidder-owned proof pending" if status == "required" else status.replace("_", " ")
+        lines.extend(
+            [
+                f"## {item.get('input_id', 'INPUT-???')}",
+                f"Description: {item.get('description', '')}",
+                f"Evidence type: {item.get('evidence_type', '')}",
+                f"Placeholder token: {item.get('placeholder_token', '')}",
+                f"Insertion instructions: {item.get('insertion_instructions', '')}",
+                f"Applies to slide numbers: {slide_numbers}",
+                f"Linked requirement IDs: {linked_requirements}",
+                f"Linked decision IDs: {linked_decisions}",
+                f"Status: {status_text}",
+            ]
+        )
+        resolution = str(item.get("resolution") or "").strip()
+        if resolution:
+            lines.append(f"Resolution: {resolution}")
+        lines.append("")
+    return "\n".join(lines).strip() + "\n"
+
+
+def render_final_submission_pack_markdown(
+    slide_pack_text: str,
+    bidder_proof_text: str,
+    final_review_digest: str,
+) -> str:
+    lines = [
+        "Final Submission Pack",
+        "",
+        "This is the canonical final submission-ready candidate artifact generated after approved Phase 6 review.",
+        f"Final review digest: {final_review_digest}",
+        "",
+        "Readiness distinction:",
+        "- workflow_complete: all runtime phases are approved",
+        "- submission_ready_candidate: the reviewed response content passed coverage, bidder-proof, and final audit checks",
+        "- final_ready: this canonical final submission pack exists and matches the approved Phase 6 seal",
+        "",
+        "## Response Pack",
+        "",
+        slide_pack_text.strip(),
+        "",
+        "## Bidder-Proof Status",
+        "",
+        bidder_proof_text.strip(),
+        "",
+    ]
+    return "\n".join(lines).strip() + "\n"
+
+
 def approved_decision_map(model: dict[str, object]) -> dict[str, dict[str, Any]]:
     decisions = model.get("response_decisions")
     if not isinstance(decisions, list):
@@ -509,6 +1021,145 @@ def validate_assumptions(model: dict[str, object], model_path: Path) -> None:
         seen_ids.add(assumption_id)
 
 
+def validate_bidder_input_requirements(
+    model: dict[str, object],
+    model_path: Path,
+    *,
+    require_resolved: bool = False,
+) -> None:
+    payload = model.get("bidder_input_requirements") or []
+    if not isinstance(payload, list):
+        raise RuntimeError(f"Complete {model_path}; bidder_input_requirements must be a list.")
+    technical_model = model.get("technical_response_model")
+    technical_inputs = technical_model.get("bidder_inputs_required") if isinstance(technical_model, dict) else []
+    if technical_inputs is None:
+        technical_inputs = []
+    if not isinstance(technical_inputs, list):
+        raise RuntimeError(f"Complete {model_path}; technical_response_model bidder_inputs_required must be a list.")
+    technical_input_map = {
+        str(item.get("input_id") or "").strip(): item
+        for item in technical_inputs
+        if isinstance(item, dict) and str(item.get("input_id") or "").strip()
+    }
+    slides = model.get("slides")
+    valid_slide_numbers: set[int] = set()
+    if isinstance(slides, list):
+        valid_slide_numbers = {
+            int(item["slide_number"])
+            for item in slides
+            if isinstance(item, dict) and type(item.get("slide_number")) is int
+        }
+    requirement_map = {str(item.get("req_id") or ""): item for item in as_requirement_dicts(model)}
+    decision_map = approved_decision_map(model)
+    seen_ids: set[str] = set()
+    unresolved: list[str] = []
+    for item in payload:
+        if not isinstance(item, dict):
+            raise RuntimeError(f"Complete {model_path}; every bidder input requirement must be an object.")
+        raw_input_id = item.get("input_id")
+        input_id = raw_input_id.strip() if isinstance(raw_input_id, str) else ""
+        if not input_id or input_id in seen_ids:
+            raise RuntimeError(f"Complete {model_path}; bidder input IDs must be non-empty text and unique.")
+        for field in ("description", "evidence_type", "placeholder_token", "insertion_instructions"):
+            value = item.get(field)
+            if not isinstance(value, str) or not value.strip():
+                raise RuntimeError(f"Complete {model_path}; bidder input {input_id} {field} must be non-empty text.")
+        placeholder_token = str(item.get("placeholder_token") or "")
+        if input_id not in placeholder_token:
+            raise RuntimeError(
+                f"Complete {model_path}; bidder input {input_id} placeholder_token must explicitly reference the input ID."
+            )
+        linked_requirement_ids = item.get("linked_requirement_ids")
+        if not isinstance(linked_requirement_ids, list) or not linked_requirement_ids:
+            raise RuntimeError(f"Complete {model_path}; bidder input {input_id} needs linked_requirement_ids.")
+        if any(not isinstance(value, str) or not value.strip() for value in linked_requirement_ids):
+            raise RuntimeError(f"Complete {model_path}; bidder input {input_id} linked_requirement_ids must be text.")
+        normalized_requirement_ids = [value.strip() for value in linked_requirement_ids]
+        unknown_requirement_ids = [value for value in normalized_requirement_ids if value not in requirement_map]
+        if unknown_requirement_ids:
+            raise RuntimeError(
+                f"Complete {model_path}; bidder input {input_id} references unknown requirements: {', '.join(unknown_requirement_ids)}."
+            )
+        linked_decision_ids = item.get("linked_decision_ids")
+        if not isinstance(linked_decision_ids, list) or not linked_decision_ids:
+            raise RuntimeError(f"Complete {model_path}; bidder input {input_id} needs linked_decision_ids.")
+        if any(not isinstance(value, str) or not value.strip() for value in linked_decision_ids):
+            raise RuntimeError(f"Complete {model_path}; bidder input {input_id} linked_decision_ids must be text.")
+        normalized_decision_ids = [value.strip() for value in linked_decision_ids]
+        unknown_decision_ids = [value for value in normalized_decision_ids if value not in decision_map]
+        if unknown_decision_ids:
+            raise RuntimeError(
+                f"Complete {model_path}; bidder input {input_id} references unknown decisions: {', '.join(unknown_decision_ids)}."
+            )
+        decision_requirement_ids = {
+            str(requirement_id)
+            for decision_id in normalized_decision_ids
+            for requirement_id in decision_map[decision_id].get("source_requirement_ids") or []
+        }
+        unsupported_requirement_ids = [
+            requirement_id for requirement_id in normalized_requirement_ids if requirement_id not in decision_requirement_ids
+        ]
+        if unsupported_requirement_ids:
+            raise RuntimeError(
+                f"Complete {model_path}; bidder input {input_id} links requirements not supported by its approved decisions: "
+                f"{', '.join(unsupported_requirement_ids)}."
+            )
+        technical_item = technical_input_map.get(input_id)
+        if technical_item is not None:
+            expected_requirement_ids = {
+                str(value).strip() for value in technical_item.get("linked_requirement_ids") or [] if str(value).strip()
+            }
+            expected_decision_ids = {
+                str(value).strip() for value in technical_item.get("linked_decision_ids") or [] if str(value).strip()
+            }
+            if set(normalized_requirement_ids) != expected_requirement_ids:
+                raise RuntimeError(
+                    f"Complete {model_path}; bidder input {input_id} must preserve the technical response linked_requirement_ids."
+                )
+            if set(normalized_decision_ids) != expected_decision_ids:
+                raise RuntimeError(
+                    f"Complete {model_path}; bidder input {input_id} must preserve the technical response linked_decision_ids."
+                )
+        slide_numbers = item.get("applies_to_slide_numbers")
+        if not isinstance(slide_numbers, list) or not slide_numbers:
+            raise RuntimeError(f"Complete {model_path}; bidder input {input_id} needs applies_to_slide_numbers.")
+        if any(type(value) is not int or value < 1 for value in slide_numbers):
+            raise RuntimeError(f"Complete {model_path}; bidder input {input_id} slide numbers must be positive integers.")
+        unknown_slides = [str(value) for value in slide_numbers if valid_slide_numbers and value not in valid_slide_numbers]
+        if unknown_slides:
+            raise RuntimeError(
+                f"Complete {model_path}; bidder input {input_id} references unknown slides: {', '.join(unknown_slides)}."
+            )
+        status = item.get("status")
+        if status not in {"required", "resolved", "not_applicable"}:
+            raise RuntimeError(
+                f"Complete {model_path}; bidder input {input_id} status must be required, resolved, or not_applicable."
+            )
+        resolution = item.get("resolution")
+        if status in {"resolved", "not_applicable"} and (not isinstance(resolution, str) or not resolution.strip()):
+            raise RuntimeError(f"Complete {model_path}; bidder input {input_id} needs resolution text.")
+        if require_resolved and status == "required":
+            unresolved.append(input_id)
+        seen_ids.add(input_id)
+    missing_input_ids = sorted(set(technical_input_map) - seen_ids)
+    if missing_input_ids:
+        raise RuntimeError(
+            f"Complete {model_path}; missing bidder-proof mapping for: {', '.join(missing_input_ids)}."
+        )
+    if require_resolved and unresolved:
+        raise RuntimeError(
+            f"Complete {model_path}; unresolved bidder input requirements remain: {', '.join(sorted(unresolved))}."
+        )
+
+
+def first_meta_drafting_match(text: str) -> str | None:
+    for pattern in META_DRAFTING_PATTERNS:
+        match = pattern.search(text)
+        if match:
+            return match.group(0)
+    return None
+
+
 def render_assumptions_markdown(model: dict[str, object]) -> str:
     assumptions = list(model.get("assumptions") or build_assumptions(model))
     lines = ["Assumptions\n"]
@@ -519,8 +1170,8 @@ def render_assumptions_markdown(model: dict[str, object]) -> str:
     return "\n".join(lines).strip() + "\n"
 
 
-def render_requirements_markdown(model: dict[str, object]) -> str:
-    requirements = as_requirement_dicts(model)
+def render_requirements_list_markdown(requirements: Iterable[dict[str, object]]) -> str:
+    requirements = list(requirements)
     lines = ["Requirements\n"]
     if not requirements:
         lines.append("No explicit requirement sentences were extracted.\n")
@@ -536,7 +1187,170 @@ def render_requirements_markdown(model: dict[str, object]) -> str:
                 f"{requirement['category']} | {requirement['text']}"
             )
             lines.append(f"  Source: {requirement['source_path']}")
+            if kind == "implied":
+                raw_signal_sources = requirement.get("signal_source_fragment_ids")
+                signal_source_values = raw_signal_sources if isinstance(raw_signal_sources, list) else []
+                signal_sources = ", ".join(str(value) for value in signal_source_values) or "None"
+                lines.append(f"  Signal source fragment IDs: {signal_sources}")
+                lines.append(f"  Why it is implied: {requirement.get('why_it_is_implied') or ''}")
+                lines.append(f"  Evaluator concern: {requirement.get('evaluator_concern') or ''}")
+                lines.append(f"  Response implication: {requirement.get('response_implication') or ''}")
             lines.append("")
+    return "\n".join(lines).strip() + "\n"
+
+
+def render_requirements_markdown(model: dict[str, object]) -> str:
+    return render_requirements_list_markdown(as_requirement_dicts(model))
+
+
+def render_implied_requirements_handoff_markdown(requirements: Iterable[Requirement]) -> str:
+    implied = [requirement for requirement in requirements if requirement.kind == "implied" and requirement.status == "active"]
+    lines = [
+        "Implied Requirements Handoff\n",
+        "Use this handoff after Phase 2 approval so later specialists preserve hidden evaluator expectations without deterministic semantic forcing.",
+        "",
+        "Phase 3 use:",
+        "- Helix and Quill must turn each implied requirement's evaluator concern and response implication into explicit reviewed response treatment.",
+        "- Shield must check whether the implied requirement exposes an unresolved assumption or protective qualifier.",
+        "",
+        "Phase 4 use:",
+        "- Forge must give implied requirements visible narrative weight when they materially shape slide sequencing, emphasis, or message depth.",
+        "",
+        "Phase 5 use:",
+        "- Lens must consider whether any implied requirement creates a justified visual need or stronger content-only rationale.",
+        "",
+    ]
+    if not implied:
+        lines.append("No active implied requirements were approved in Phase 2.")
+        return "\n".join(lines).strip() + "\n"
+    lines.append("Approved implied requirements:")
+    for requirement in implied:
+        signal_sources = ", ".join(requirement.signal_source_fragment_ids) or "None"
+        lines.extend(
+            [
+                f"- {requirement.req_id} | {requirement.category} | {requirement.text}",
+                f"  - Signal source fragment IDs: {signal_sources}",
+                f"  - Why it is implied: {requirement.why_it_is_implied or ''}",
+                f"  - Evaluator concern: {requirement.evaluator_concern or ''}",
+                f"  - Response implication: {requirement.response_implication or ''}",
+                "  - Downstream expectation: Carry this hidden ask into response design, assumptions, slide emphasis, and visual review where the approved response needs it.",
+            ]
+        )
+    return "\n".join(lines).strip() + "\n"
+
+
+def render_pack_merge_handoff_markdown(
+    source_pack_assessment: dict[str, object],
+    review: dict[str, object],
+    requirements: Iterable[Requirement],
+    source_fragments: Iterable[dict[str, object]] | None = None,
+) -> str:
+    active_requirements = [requirement for requirement in requirements if requirement.status == "active"]
+
+    def string_list(value: object) -> list[str]:
+        if not isinstance(value, list):
+            return []
+        return [str(item) for item in value if isinstance(item, str)]
+
+    fragment_path_map: dict[str, str] = {}
+    if source_fragments is not None:
+        for item in source_fragments:
+            if not isinstance(item, dict):
+                continue
+            fragment_id = str(item.get("fragment_id") or "").strip()
+            document_path = str(item.get("document_path") or "").strip()
+            if fragment_id and document_path:
+                fragment_path_map[fragment_id] = document_path
+
+    requirement_paths: dict[str, set[str]] = {}
+    for requirement in active_requirements:
+        paths = {requirement.source_path} if requirement.source_path else set()
+        paths.update(
+            fragment_path_map[fragment_id]
+            for fragment_id in requirement.source_fragment_ids
+            if fragment_id in fragment_path_map
+        )
+        requirement_paths[requirement.req_id] = paths
+
+    primary_paths = string_list(source_pack_assessment.get("primary_document_paths"))
+    amendment_paths = string_list(source_pack_assessment.get("amendment_document_paths"))
+    clarification_paths = string_list(source_pack_assessment.get("clarification_document_paths"))
+    dense_annex_paths = string_list(source_pack_assessment.get("dense_annex_document_paths"))
+
+    def render_path_list(title: str, paths: list[str], empty_text: str) -> list[str]:
+        lines = [title]
+        if not paths:
+            lines.append(f"- {empty_text}")
+            return lines
+        lines.extend(f"- {path}" for path in paths)
+        return lines
+
+    def requirements_for_paths(paths: list[str]) -> list[Requirement]:
+        path_set = set(paths)
+        return [
+            requirement
+            for requirement in active_requirements
+            if requirement_paths.get(requirement.req_id, set()).intersection(path_set)
+        ]
+
+    def render_requirement_list(title: str, items: list[Requirement], empty_text: str) -> list[str]:
+        lines = [title]
+        if not items:
+            lines.append(f"- {empty_text}")
+            return lines
+        for requirement in items:
+            source_fragments = ", ".join(requirement.source_fragment_ids) or "None"
+            lines.append(f"- {requirement.req_id} | {requirement.category} | {requirement.text}")
+            lines.append(f"  - Source fragments: {source_fragments}")
+        return lines
+
+    lines = [
+        "Pack Merge Handoff\n",
+        "Use this handoff after Phase 2 approval so later specialists preserve reviewed pack-merging decisions and dense-annex synthesis without re-reading the raw pack independently.",
+        "",
+        f"Pack family: {source_pack_assessment.get('pack_family') or 'Unspecified'}",
+        f"Sufficiency status: {source_pack_assessment.get('sufficiency_status') or 'Unspecified'}",
+        f"Phase 1 merge guidance: {source_pack_assessment.get('merge_guidance') or 'None recorded.'}",
+        f"Dense annex handling notes: {source_pack_assessment.get('dense_annex_handling_notes') or 'None recorded.'}",
+        f"Phase 2 merge notes: {review.get('pack_merge_notes') or 'None recorded.'}",
+        "",
+        "Downstream use:",
+        "- Phase 3 must keep amendment, clarification, and dense-annex decisions visible in response design, response authoring, and protective assumptions.",
+        "- Phase 4 must keep superseding amendments, clarified scope, and dense-annex obligations visible in slide emphasis and slide count.",
+        "- Phase 5 must avoid visuals that contradict the reviewed pack merge and should preserve dense-annex obligations when visual summaries compress the story.",
+        "",
+    ]
+    lines.extend(render_path_list("Primary controlling documents:", primary_paths, "No primary documents were recorded."))
+    lines.append("")
+    lines.extend(render_path_list("Amendment documents to apply:", amendment_paths, "No amendment documents were recorded."))
+    lines.append("")
+    lines.extend(render_path_list("Clarification documents to carry forward:", clarification_paths, "No clarification documents were recorded."))
+    lines.append("")
+    lines.extend(render_path_list("Dense annex documents to synthesize:", dense_annex_paths, "No dense annex documents were recorded."))
+    lines.append("")
+    lines.extend(
+        render_requirement_list(
+            "Active requirements grounded in amendment documents:",
+            requirements_for_paths(amendment_paths),
+            "No active requirements are currently sourced from amendment documents.",
+        )
+    )
+    lines.append("")
+    lines.extend(
+        render_requirement_list(
+            "Active requirements grounded in clarification documents:",
+            requirements_for_paths(clarification_paths),
+            "No active requirements are currently sourced from clarification documents.",
+        )
+    )
+    lines.append("")
+    lines.extend(
+        render_requirement_list(
+            "Active requirements grounded in dense annex documents:",
+            requirements_for_paths(dense_annex_paths),
+            "No active requirements are currently sourced from dense annex documents.",
+        )
+    )
     return "\n".join(lines).strip() + "\n"
 
 
@@ -569,6 +1383,11 @@ def validate_slide_specs(model: dict[str, object], slide_path: Path) -> None:
             raise RuntimeError(f"Complete {slide_path}; slide {number} subtitle must be text.")
         if not isinstance(item.get("response_intent"), str) or not item["response_intent"].strip():
             raise RuntimeError(f"Complete {slide_path}; slide {number} response_intent must be text.")
+        meta_match = first_meta_drafting_match(str(item.get("response_intent") or ""))
+        if meta_match:
+            raise RuntimeError(
+                f"Complete {slide_path}; slide {number} contains meta drafting language ({meta_match!r}). Write the bidder answer, not author guidance."
+            )
 
         item_requirement_ids = item.get("linked_requirement_ids")
         if not isinstance(item_requirement_ids, list) or not item_requirement_ids:
@@ -602,6 +1421,12 @@ def validate_slide_specs(model: dict[str, object], slide_path: Path) -> None:
         )
         if not (has_prose or has_bullets):
             raise RuntimeError(f"Complete {slide_path}; slide {number} needs non-empty prose or bullet content.")
+        content_text = content.strip() if has_prose and isinstance(content, str) else "\n".join(content if isinstance(content, list) else [])
+        meta_match = first_meta_drafting_match(content_text)
+        if meta_match:
+            raise RuntimeError(
+                f"Complete {slide_path}; slide {number} contains meta drafting language ({meta_match!r}). Write the bidder answer, not author guidance."
+            )
 
     missing_ids = sorted(requirement_ids - linked_ids)
     if missing_ids:
@@ -612,7 +1437,13 @@ def render_slide_pack_markdown(model: dict[str, object]) -> str:
     slides = list(model.get("slides") or build_slide_specs(model))
     lines = [
         "Slide Pack - RFP Response Draft\n",
-        "This file is generated from approved requirements and reviewed response decisions and is intended to be refined in VS Code without losing traceability.",
+        "This file is generated from approved requirements, reviewed response decisions, response authoring, and the reviewed technical response model, and is intended to be refined in VS Code without losing traceability.",
+        "",
+        "Phase 3 inputs to use before writing slides:",
+        "- outputs/review/approved-response-handoff.md",
+        "- outputs/response-authoring.md",
+        "- outputs/technical-response-model.md",
+        "- outputs/assumptions.md",
         "",
         "Wording rules:",
         "- Avoid default first-person phrasing such as we, our, or we'll unless the user explicitly wants that tone.",
@@ -706,12 +1537,34 @@ def validate_visual_decisions(model: dict[str, object], model_path: Path) -> Non
         for item in slides
         if isinstance(item, dict) and type(item.get("slide_number")) is int
     }
+    strategy_review = model.get("visual_strategy_review")
+    if not isinstance(strategy_review, dict):
+        raise RuntimeError(f"Complete {model_path}; visual_strategy_review must be an object.")
+    if strategy_review.get("review_status") != "completed":
+        raise RuntimeError(f"Complete {model_path}; visual_strategy_review review_status must be completed.")
+    overall_strategy = strategy_review.get("overall_strategy")
+    if not isinstance(overall_strategy, str) or not overall_strategy.strip():
+        raise RuntimeError(f"Complete {model_path}; visual_strategy_review overall_strategy must be non-empty text.")
+    supplemental_notes = strategy_review.get("supplemental_visual_notes")
+    if not isinstance(supplemental_notes, str) or not supplemental_notes.strip():
+        raise RuntimeError(f"Complete {model_path}; visual_strategy_review supplemental_visual_notes must be non-empty text.")
+    diagram_set_sufficiency = strategy_review.get("diagram_set_sufficiency_rationale")
+    if not isinstance(diagram_set_sufficiency, str) or not diagram_set_sufficiency.strip():
+        raise RuntimeError(
+            f"Complete {model_path}; visual_strategy_review diagram_set_sufficiency_rationale must be non-empty text."
+        )
+    alternatives_reviewed = strategy_review.get("alternative_visual_options_reviewed")
+    if not isinstance(alternatives_reviewed, str) or not alternatives_reviewed.strip():
+        raise RuntimeError(
+            f"Complete {model_path}; visual_strategy_review alternative_visual_options_reviewed must be non-empty text."
+        )
     decisions = model.get("visual_decisions")
     if not isinstance(decisions, list):
         raise RuntimeError(f"Complete {model_path}; visual_decisions must be a list.")
     seen_ids: set[str] = set()
     seen_slides: set[int] = set()
     seen_diagram_slugs: set[str] = set()
+    has_required_diagram = False
     for item in decisions:
         if not isinstance(item, dict):
             raise RuntimeError(f"Complete {model_path}; every visual decision must be an object.")
@@ -762,6 +1615,7 @@ def validate_visual_decisions(model: dict[str, object], model_path: Path) -> Non
             if diagram_slug in seen_diagram_slugs:
                 raise RuntimeError(f"Complete {model_path}; visual decision diagram_slug must be unique.")
             seen_diagram_slugs.add(diagram_slug)
+            has_required_diagram = True
         elif diagram_slug not in {None, ""}:
             raise RuntimeError(f"Complete {model_path}; content-only visual decision {decision_id} cannot name a diagram.")
         if item.get("review_status") != "approved":
@@ -770,6 +1624,12 @@ def validate_visual_decisions(model: dict[str, object], model_path: Path) -> Non
         seen_slides.add(slide_number)
     if seen_slides != set(slide_map):
         raise RuntimeError(f"Complete {model_path}; Lens must author one visual decision for every approved slide.")
+    if not has_required_diagram:
+        all_content_only_reason = strategy_review.get("why_all_content_only_is_acceptable")
+        if not isinstance(all_content_only_reason, str) or not all_content_only_reason.strip():
+            raise RuntimeError(
+                f"Complete {model_path}; visual_strategy_review why_all_content_only_is_acceptable must be non-empty text when all slides remain content-only."
+            )
 
 
 def validate_diagram_specs(model: dict[str, object], specs_path: Path) -> None:
@@ -905,6 +1765,8 @@ def validate_diagram_specs(model: dict[str, object], specs_path: Path) -> None:
 
 
 def render_visual_plan_markdown(model: dict[str, object]) -> str:
+    strategy_review = model.get("visual_strategy_review")
+    strategy = strategy_review if isinstance(strategy_review, dict) else {}
     payload = model.get("visual_decisions")
     decisions = [item for item in payload if isinstance(item, dict)] if isinstance(payload, list) else []
     lines = [
@@ -913,8 +1775,22 @@ def render_visual_plan_markdown(model: dict[str, object]) -> str:
         "",
         "Visual decision source: outputs/response-model.json",
         "",
-        "Approved slide visual decisions:",
+        "Pack-level visual strategy:",
+        f"- Overall strategy: {strategy.get('overall_strategy') or 'Pending review.'}",
+        f"- Supplemental notes: {strategy.get('supplemental_visual_notes') or 'Pending review.'}",
+        f"- Diagram-set sufficiency: {strategy.get('diagram_set_sufficiency_rationale') or 'Pending review.'}",
+        f"- Alternatives reviewed: {strategy.get('alternative_visual_options_reviewed') or 'Pending review.'}",
     ]
+    if decisions and all(item.get("visual_required") is not True for item in decisions):
+        lines.append(
+            f"- All-content-only acknowledgement: {strategy.get('why_all_content_only_is_acceptable') or 'Pending review.'}"
+        )
+    lines.extend(
+        [
+            "",
+            "Approved slide visual decisions:",
+        ]
+    )
     for item in decisions:
         mode = f"diagram `{item['diagram_slug']}`" if item.get("visual_required") else "content-only"
         lines.append(f"- Slide {item['slide_number']}: {mode} — {item['rationale']}")

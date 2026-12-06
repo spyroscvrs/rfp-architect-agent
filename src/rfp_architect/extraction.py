@@ -30,6 +30,7 @@ MAX_ARCHIVE_EXPANDED_BYTES = 64 * 1024 * 1024
 MAX_ARCHIVE_EXPANSION_RATIO = 100
 CONVERSION_TIMEOUT_SECONDS = 60.0
 MAX_EXTRACTED_CHARS = 32 * 1024 * 1024
+RAPIDOCR_IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg"}
 T = TypeVar("T")
 
 
@@ -196,6 +197,106 @@ class MarkItDownExtractor:
             return None
 
 
+class RapidOCRExtractor:
+    def __init__(self) -> None:
+        self._engine_factory = None
+        self._engine = None
+        self._pymupdf = None
+        try:
+            from rapidocr import RapidOCR  # type: ignore
+        except Exception:
+            RapidOCR = None  # type: ignore
+        try:
+            import pymupdf  # type: ignore
+        except Exception:
+            pymupdf = None  # type: ignore
+        self._engine_factory = RapidOCR
+        self._pymupdf = pymupdf
+
+    @property
+    def available(self) -> bool:
+        return self._engine_factory is not None and self._pymupdf is not None
+
+    def supports(self, path: Path) -> bool:
+        suffix = path.suffix.lower()
+        return suffix in RAPIDOCR_IMAGE_SUFFIXES or suffix == ".pdf"
+
+    def _engine_instance(self) -> object | None:
+        if self._engine is None and self._engine_factory is not None:
+            try:
+                self._engine = self._engine_factory()
+            except Exception:
+                self._engine = None
+        return self._engine
+
+    def extract(self, path: Path) -> dict[str, object] | None:
+        if not self.available or not self.supports(path):
+            return None
+        engine = self._engine_instance()
+        if engine is None:
+            return None
+        try:
+            if path.suffix.lower() == ".pdf":
+                return self._extract_pdf(path, engine)
+            return self._extract_image(path, engine)
+        except Exception:
+            return None
+
+    def _extract_image(self, path: Path, engine: object) -> dict[str, object] | None:
+        result = engine(path)  # type: ignore[operator]
+        lines = rapidocr_text_lines(result)
+        if not lines:
+            return None
+        markdown = "\n".join(lines).strip()
+        if not markdown or len(markdown) > MAX_EXTRACTED_CHARS:
+            return None
+        document_json = {
+            "backend": "rapidocr",
+            "render_backend": None,
+            "source_path": str(path),
+            "ocr_line_count": len(lines),
+            "text_preview": markdown[:1000],
+        }
+        return {"markdown": markdown, "document_json": document_json}
+
+    def _extract_pdf(self, path: Path, engine: object) -> dict[str, object] | None:
+        if self._pymupdf is None:
+            return None
+        document = self._pymupdf.open(path)
+        page_chunks: list[str] = []
+        line_count = 0
+        try:
+            for page_index, page in enumerate(document, start=1):
+                pixmap = page.get_pixmap(alpha=False)
+                result = engine(pixmap.tobytes("png"))  # type: ignore[operator]
+                lines = rapidocr_text_lines(result)
+                if not lines:
+                    continue
+                line_count += len(lines)
+                page_chunks.append(f"# Page {page_index}\n" + "\n".join(lines).strip())
+        finally:
+            document.close()
+        markdown = "\n\n".join(chunk for chunk in page_chunks if chunk).strip()
+        if not markdown or len(markdown) > MAX_EXTRACTED_CHARS:
+            return None
+        document_json = {
+            "backend": "rapidocr",
+            "render_backend": "pymupdf",
+            "source_path": str(path),
+            "page_count": len(page_chunks),
+            "ocr_line_count": line_count,
+            "text_preview": markdown[:1000],
+        }
+        return {"markdown": markdown, "document_json": document_json}
+
+
+def rapidocr_text_lines(result: object) -> list[str]:
+    txts = getattr(result, "txts", ())
+    if not isinstance(txts, (list, tuple)):
+        return []
+    return [str(item).strip() for item in txts if str(item).strip()]
+
+
 def path_resolves_within(root: Path, candidate: Path) -> bool:
     try:
         candidate.resolve().relative_to(root.resolve())
@@ -204,8 +305,25 @@ def path_resolves_within(root: Path, candidate: Path) -> bool:
         return False
 
 
+def extraction_recovery_metadata(extraction_method: str, status: str) -> tuple[str, str]:
+    if status != "extracted":
+        return ("blocked", "blocked")
+    if extraction_method == "native-text":
+        return ("native-text", "high")
+    if extraction_method == "rapidocr-ocr":
+        return ("rapidocr-ocr", "low")
+    if extraction_method == "ocr-sidecar-text":
+        return ("ocr-sidecar-text", "low")
+    if extraction_method == "sidecar-text":
+        return ("sidecar-text", "medium")
+    if extraction_method == "markitdown":
+        return ("markitdown", "medium")
+    return ("blocked", "blocked")
+
+
 def load_documents(raw_dir: Path) -> list[DocumentRecord]:
     extractor = MarkItDownExtractor()
+    ocr_extractor = RapidOCRExtractor()
     documents: list[DocumentRecord] = []
     resolved_raw_dir = raw_dir.resolve()
     candidate_paths: list[Path] = []
@@ -228,6 +346,7 @@ def load_documents(raw_dir: Path) -> list[DocumentRecord]:
 
     for path in sorted(candidate_paths):
         if not path_resolves_within(resolved_raw_dir, path):
+            recovery_mode, extraction_confidence = extraction_recovery_metadata("path-guard", "placeholder")
             documents.append(
                 DocumentRecord(
                     path=str(path),
@@ -238,10 +357,13 @@ def load_documents(raw_dir: Path) -> list[DocumentRecord]:
                         "Copy the file into the workspace or add a reviewed sidecar text file inside inputs/raw before analysis."
                     ),
                     extraction_method="path-guard",
+                    extraction_recovery_mode=recovery_mode,
+                    extraction_confidence=extraction_confidence,
                 )
             )
             continue
         if path.stat().st_size > MAX_INPUT_BYTES:
+            recovery_mode, extraction_confidence = extraction_recovery_metadata("extraction-limit", "placeholder")
             documents.append(
                 DocumentRecord(
                     path=str(path),
@@ -249,12 +371,15 @@ def load_documents(raw_dir: Path) -> list[DocumentRecord]:
                     status="placeholder",
                     content=f"File {path.name} exceeds the extraction byte limit and was skipped for safety.",
                     extraction_method="extraction-limit",
+                    extraction_recovery_mode=recovery_mode,
+                    extraction_confidence=extraction_confidence,
                 )
             )
             continue
         if path.suffix.lower() == ".zip":
             archive_limit = archive_limit_reason(path)
             if archive_limit:
+                recovery_mode, extraction_confidence = extraction_recovery_metadata("extraction-limit", "placeholder")
                 documents.append(
                     DocumentRecord(
                         path=str(path),
@@ -262,6 +387,8 @@ def load_documents(raw_dir: Path) -> list[DocumentRecord]:
                         status="placeholder",
                         content=f"File {path.name} exceeded the archive expansion limit: {archive_limit}.",
                         extraction_method="extraction-limit",
+                        extraction_recovery_mode=recovery_mode,
+                        extraction_confidence=extraction_confidence,
                     )
                 )
                 continue
@@ -272,6 +399,7 @@ def load_documents(raw_dir: Path) -> list[DocumentRecord]:
         if suffix in TEXT_SUFFIXES:
             content = read_text_document(path).strip()
             if len(content) > MAX_EXTRACTED_CHARS:
+                recovery_mode, extraction_confidence = extraction_recovery_metadata("extraction-limit", "placeholder")
                 documents.append(
                     DocumentRecord(
                         path=str(path),
@@ -279,9 +407,12 @@ def load_documents(raw_dir: Path) -> list[DocumentRecord]:
                         status="placeholder",
                         content=f"File {path.name} exceeds the extracted character limit and was skipped for safety.",
                         extraction_method="extraction-limit",
+                        extraction_recovery_mode=recovery_mode,
+                        extraction_confidence=extraction_confidence,
                     )
                 )
                 continue
+            recovery_mode, extraction_confidence = extraction_recovery_metadata("native-text", "extracted")
             documents.append(
                 DocumentRecord(
                     path=str(path),
@@ -289,14 +420,18 @@ def load_documents(raw_dir: Path) -> list[DocumentRecord]:
                     status="extracted",
                     content=content,
                     extraction_method="native-text",
+                    extraction_recovery_mode=recovery_mode,
+                    extraction_confidence=extraction_confidence,
                 )
             )
             continue
 
-        sidecar = find_sidecar_text(path, resolved_raw_dir)
-        if sidecar:
+        sidecar_info = find_sidecar_text(path, resolved_raw_dir)
+        if sidecar_info:
+            sidecar, sidecar_method = sidecar_info
             sidecar_content = read_text_document(sidecar).strip()
             if len(sidecar_content) > MAX_EXTRACTED_CHARS:
+                recovery_mode, extraction_confidence = extraction_recovery_metadata("extraction-limit", "placeholder")
                 documents.append(
                     DocumentRecord(
                         path=str(path),
@@ -304,16 +439,21 @@ def load_documents(raw_dir: Path) -> list[DocumentRecord]:
                         status="placeholder",
                         content=f"File {path.name} exceeds the extracted character limit and was skipped for safety.",
                         extraction_method="extraction-limit",
+                        extraction_recovery_mode=recovery_mode,
+                        extraction_confidence=extraction_confidence,
                     )
                 )
                 continue
+            recovery_mode, extraction_confidence = extraction_recovery_metadata(sidecar_method, "extracted")
             documents.append(
                 DocumentRecord(
                     path=str(path),
                     suffix=suffix,
                     status="extracted",
                     content=sidecar_content,
-                    extraction_method="sidecar-text",
+                    extraction_method=sidecar_method,
+                    extraction_recovery_mode=recovery_mode,
+                    extraction_confidence=extraction_confidence,
                 )
             )
             continue
@@ -322,6 +462,7 @@ def load_documents(raw_dir: Path) -> list[DocumentRecord]:
             payload = extractor.extract(path)
             if payload:
                 structured_content = payload.get("document_json")
+                recovery_mode, extraction_confidence = extraction_recovery_metadata("markitdown", "extracted")
                 documents.append(
                     DocumentRecord(
                         path=str(path),
@@ -329,11 +470,33 @@ def load_documents(raw_dir: Path) -> list[DocumentRecord]:
                         status="extracted",
                         content=str(payload.get("markdown", "")).strip(),
                         extraction_method="markitdown",
+                        extraction_recovery_mode=recovery_mode,
+                        extraction_confidence=extraction_confidence,
                         structured_content=structured_content if isinstance(structured_content, dict) else None,
                     )
                 )
                 continue
 
+        if ocr_extractor.available and ocr_extractor.supports(path):
+            payload = ocr_extractor.extract(path)
+            if payload:
+                structured_content = payload.get("document_json")
+                recovery_mode, extraction_confidence = extraction_recovery_metadata("rapidocr-ocr", "extracted")
+                documents.append(
+                    DocumentRecord(
+                        path=str(path),
+                        suffix=suffix,
+                        status="extracted",
+                        content=str(payload.get("markdown", "")).strip(),
+                        extraction_method="rapidocr-ocr",
+                        extraction_recovery_mode=recovery_mode,
+                        extraction_confidence=extraction_confidence,
+                        structured_content=structured_content if isinstance(structured_content, dict) else None,
+                    )
+                )
+                continue
+
+        recovery_mode, extraction_confidence = extraction_recovery_metadata("placeholder", "placeholder")
         documents.append(
             DocumentRecord(
                 path=str(path),
@@ -344,6 +507,8 @@ def load_documents(raw_dir: Path) -> list[DocumentRecord]:
                     "MarkItDown is required for this toolkit. If one file still fails on a prepared workstation, add a sidecar text file such as <file>.txt or <file>.md for that document."
                 ),
                 extraction_method="placeholder",
+                extraction_recovery_mode=recovery_mode,
+                extraction_confidence=extraction_confidence,
             )
         )
     return documents
@@ -515,26 +680,30 @@ def is_sidecar_file(path: Path) -> bool:
     if path.suffix.lower() not in {".txt", ".md"}:
         return False
     appended_source = Path(str(path)[: -len(path.suffix)])
+    if appended_source.suffix.lower() == ".ocr":
+        appended_source = Path(str(appended_source)[: -len(appended_source.suffix)])
     if appended_source.suffix.lower() in MARKITDOWN_SUFFIXES and appended_source.is_file():
         return True
     return any(path.with_suffix(suffix).is_file() for suffix in MARKITDOWN_SUFFIXES)
 
 
-def find_sidecar_text(path: Path, raw_root: Path) -> Path | None:
+def find_sidecar_text(path: Path, raw_root: Path) -> tuple[Path, str] | None:
     candidates = [
-        Path(f"{path}.txt"),
-        Path(f"{path}.md"),
-        path.with_suffix(".txt"),
-        path.with_suffix(".md"),
+        (Path(f"{path}.ocr.txt"), "ocr-sidecar-text"),
+        (Path(f"{path}.ocr.md"), "ocr-sidecar-text"),
+        (Path(f"{path}.txt"), "sidecar-text"),
+        (Path(f"{path}.md"), "sidecar-text"),
+        (path.with_suffix(".txt"), "sidecar-text"),
+        (path.with_suffix(".md"), "sidecar-text"),
     ]
-    for candidate in candidates:
+    for candidate, method in candidates:
         if (
             candidate.exists()
             and candidate.is_file()
             and path_resolves_within(raw_root, candidate)
             and candidate.stat().st_size <= MAX_INPUT_BYTES
         ):
-            return candidate
+            return (candidate, method)
     return None
 
 

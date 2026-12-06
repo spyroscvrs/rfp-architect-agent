@@ -2,7 +2,7 @@ Red-Team Findings
 
 Status: completed
 
-## RT-001 — warning
-Outcome A and outcome B remain undefined, but the final pack surfaces that ambiguity instead of inventing a method.
-Linked requirement IDs: REQ-001, REQ-002, REQ-003
+## FIND-001 — note
+The final pack remained inside the reviewed response scope.
+Linked requirement IDs: REQ-001
 Resolution status: resolved

@@ -7,12 +7,22 @@ ALL_OUTPUTS = [
     {"config_key": "requirements", "attr": "requirements_path", "label": "Requirements", "relative_path": "outputs/requirements.md"},
     {"config_key": "traceability", "attr": "traceability_path", "label": "Traceability", "relative_path": "outputs/traceability.json"},
     {"config_key": "response_model", "attr": "response_model_path", "label": "Response model", "relative_path": "outputs/response-model.json"},
+    {"config_key": "response_authoring", "attr": "response_authoring_path", "label": "Response authoring", "relative_path": "outputs/response-authoring.md"},
+    {"config_key": "technical_response_model", "attr": "technical_response_model_path", "label": "Technical response model", "relative_path": "outputs/technical-response-model.md"},
+    {"config_key": "approved_response_handoff", "attr": "approved_response_handoff_path", "label": "Approved response handoff", "relative_path": "outputs/review/approved-response-handoff.md"},
     {"config_key": "assumptions", "attr": "assumptions_path", "label": "Assumptions", "relative_path": "outputs/assumptions.md"},
+    {"config_key": "bidder_proof", "attr": "bidder_proof_path", "label": "Bidder proof", "relative_path": "outputs/bidder-proof.md"},
     {"config_key": "slide_pack", "attr": "slide_pack_path", "label": "Slides", "relative_path": "outputs/slide-pack.md"},
     {"config_key": "visual_plan", "attr": "visual_plan_path", "label": "Visual plan", "relative_path": "outputs/visual-plan.md"},
     {"config_key": "coverage_matrix", "attr": "coverage_matrix_path", "label": "Coverage matrix", "relative_path": "outputs/coverage-matrix.md"},
+    {"config_key": "final_submission_pack", "attr": "final_submission_pack_path", "label": "Final submission pack", "relative_path": "outputs/final-submission-pack.md"},
     {"config_key": "diagram_specs", "attr": "diagram_specs_path", "label": "Diagram specs", "relative_path": "outputs/diagrams/diagram-specs.json"},
     {"config_key": "specialist_sequence", "attr": "specialist_sequence_path", "label": "Specialist sequence", "relative_path": "outputs/review/specialist-pass-sequence.md"},
+    {"config_key": "extraction_recovery", "attr": "extraction_recovery_path", "label": "Extraction recovery", "relative_path": "outputs/review/extraction-recovery.json"},
+    {"config_key": "source_pack_assessment", "attr": "source_pack_assessment_path", "label": "Source pack assessment", "relative_path": "outputs/review/source-pack-assessment.json"},
+    {"config_key": "pack_merge_handoff", "attr": "pack_merge_handoff_path", "label": "Pack merge handoff", "relative_path": "outputs/review/pack-merge-handoff.md"},
+    {"config_key": "requirement_framing_review", "attr": "requirement_framing_review_path", "label": "Requirement framing review", "relative_path": "outputs/review/requirement-framing-review.md"},
+    {"config_key": "implied_requirements_handoff", "attr": "implied_requirements_handoff_path", "label": "Implied requirements handoff", "relative_path": "outputs/review/implied-requirements-handoff.md"},
     {"config_key": "red_flags", "attr": "red_flags_path", "label": "Red flags", "relative_path": "outputs/review/red-flags.md"},
     {"config_key": "red_team_findings", "attr": "red_team_findings_path", "label": "Red-team findings", "relative_path": "outputs/review/red-team-findings.md"},
     {"config_key": "workflow_status", "attr": "workflow_status_path", "label": "Workflow status", "relative_path": "outputs/review/workflow-status.json"},
@@ -28,6 +38,11 @@ ANALYSIS_OUTPUTS = [
         "red_flags_path",
         "workflow_status_path",
         "extraction_review_path",
+        "extraction_recovery_path",
+        "source_pack_assessment_path",
+        "pack_merge_handoff_path",
+        "requirement_framing_review_path",
+        "implied_requirements_handoff_path",
     }
 ]
 
@@ -37,14 +52,10 @@ EXTRACTED_ARTIFACTS = [
     {"label": "Extracted structured json", "relative_path": "working/extracted/*.json"},
 ]
 
-DEFAULT_PROJECT_YAML = """project_name: New Client RFP
-response_mode: presentation
-editor_runtime: github-copilot-in-vscode
-preferred_visuals: []
-outputs:
-""" + "\n".join(
-    f"  {item['config_key']}: {item['relative_path']}" for item in ALL_OUTPUTS
-) + "\n"
+DEFAULT_PROJECT_YAML = """workspace_initialized: true
+workspace_owner: rfp-architect
+workspace_contract_version: 1
+"""
 
 WORKSPACE_DIRS = [
     "inputs/raw",

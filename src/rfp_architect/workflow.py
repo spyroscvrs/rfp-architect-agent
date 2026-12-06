@@ -12,18 +12,26 @@ from .architecture import (
     load_response_model,
     parse_slide_pack_markdown,
     render_assumptions_markdown,
+    render_bidder_proof_markdown,
     render_coverage_matrix_markdown,
+    render_final_submission_pack_markdown,
+    render_approved_response_handoff_markdown,
     render_red_flag_audit_markdown,
     render_red_team_review_markdown,
     render_requirements_markdown,
+    render_response_authoring_markdown,
+    render_technical_response_model_markdown,
     render_visual_plan_markdown,
     save_response_model,
     validate_assumptions,
+    validate_bidder_input_requirements,
     validate_diagram_specs,
     validate_red_team_review,
     validate_red_flag_audit,
+    validate_response_authoring,
     validate_response_model,
     validate_slide_specs,
+    validate_technical_response_model,
     validate_visual_decisions,
     write_diagram_artifacts,
 )
@@ -36,6 +44,8 @@ APPROVED_HASH_FIELDS = {
     "phase_1_workspace_and_extraction_review": {
         "raw_inputs_sha256",
         "extraction_bundle_sha256",
+        "extraction_recovery_sha256",
+        "source_pack_assessment_sha256",
     },
     "phase_2_requirement_framing": {
         "technical_requirements_sha256",
@@ -43,10 +53,10 @@ APPROVED_HASH_FIELDS = {
         "requirements_digest",
         "source_evidence_sha256",
     },
-    "phase_3_assumptions": {"response_and_assumptions_sha256"},
-    "phase_4_slide_strategy_and_drafting": {"slide_pack_sha256"},
+    "phase_3_assumptions": {"response_and_assumptions_sha256", "approved_response_handoff_sha256"},
+    "phase_4_slide_strategy_and_drafting": {"slide_pack_sha256", "bidder_proof_sha256"},
     "phase_5_visuals_and_diagrams": {"visual_artifacts_sha256"},
-    "phase_6_red_team_and_revision": {"final_review_sha256"},
+    "phase_6_red_team_and_revision": {"final_review_sha256", "final_submission_pack_sha256"},
 }
 
 
@@ -78,6 +88,10 @@ def load_workflow_status(workspace: Path) -> dict[str, object]:
 
 
 def validate_workflow_status(status: dict[str, object], status_path: Path) -> None:
+    if "workflow_complete" in status and not isinstance(status["workflow_complete"], bool):
+        raise RuntimeError(f"{status_path}: workflow_complete must be boolean.")
+    if "submission_ready_candidate" in status and not isinstance(status["submission_ready_candidate"], bool):
+        raise RuntimeError(f"{status_path}: submission_ready_candidate must be boolean.")
     if "final_ready" in status and not isinstance(status["final_ready"], bool):
         raise RuntimeError(f"{status_path}: final_ready must be boolean.")
     blocker_count = status.get("blocking_red_flag_count")
@@ -167,6 +181,8 @@ def phase_three_digest(model: dict[str, object]) -> str:
             "response_review_status": model.get("response_review_status"),
             "response_scope_confirmed_empty": model.get("response_scope_confirmed_empty"),
             "response_decisions": model.get("response_decisions"),
+            "response_authoring": model.get("response_authoring"),
+            "technical_response_model": model.get("technical_response_model"),
             "assumptions": model.get("assumptions"),
         }
     )
@@ -180,17 +196,20 @@ def approved_artifact_hashes(status: dict[str, object]) -> dict[str, object]:
 
 
 def record_phase_three_artifacts(workspace: Path, status: dict[str, object]) -> None:
-    model_path = output_paths_for_workspace(workspace)["response_model_path"]
+    paths = output_paths_for_workspace(workspace)
+    model_path = paths["response_model_path"]
     model = load_response_model(model_path)
     approved_artifact_hashes(status)["phase_3_assumptions"] = {
         "response_and_assumptions_sha256": phase_three_digest(model),
+        "approved_response_handoff_sha256": sha256_file(paths["approved_response_handoff_path"]),
     }
 
 
 def record_phase_four_artifacts(workspace: Path, status: dict[str, object]) -> None:
-    slide_path = output_paths_for_workspace(workspace)["slide_pack_path"]
+    paths = output_paths_for_workspace(workspace)
     approved_artifact_hashes(status)["phase_4_slide_strategy_and_drafting"] = {
-        "slide_pack_sha256": sha256_file(slide_path),
+        "slide_pack_sha256": sha256_file(paths["slide_pack_path"]),
+        "bidder_proof_sha256": sha256_file(paths["bidder_proof_path"]),
     }
 
 
@@ -236,6 +255,17 @@ def final_review_digest_for_workspace(workspace: Path) -> str:
     )
 
 
+def write_final_submission_pack(workspace: Path, final_review_digest: str) -> Path:
+    paths = output_paths_for_workspace(workspace)
+    slide_pack_text = paths["slide_pack_path"].read_text(encoding="utf-8")
+    bidder_proof_text = paths["bidder_proof_path"].read_text(encoding="utf-8")
+    paths["final_submission_pack_path"].write_text(
+        render_final_submission_pack_markdown(slide_pack_text, bidder_proof_text, final_review_digest),
+        encoding="utf-8",
+    )
+    return paths["final_submission_pack_path"]
+
+
 def validate_approved_phase_artifacts(
     workspace: Path,
     status: dict[str, object],
@@ -250,14 +280,20 @@ def validate_approved_phase_artifacts(
     model = load_response_model(output_paths_for_workspace(workspace)["response_model_path"])
     if phase_three_digest(model) != phase_hashes.get("response_and_assumptions_sha256"):
         raise RuntimeError("The approved Phase 3 artifacts changed after approval.")
+    if sha256_file(output_paths_for_workspace(workspace)["approved_response_handoff_path"]) != phase_hashes.get("approved_response_handoff_sha256"):
+        raise RuntimeError("The approved Phase 3 response handoff changed after approval.")
     if PHASE_SEQUENCE.index(target_phase) < PHASE_SEQUENCE.index("phase_5_visuals_and_diagrams"):
         return
     phase_four_hashes = hashes.get("phase_4_slide_strategy_and_drafting")
     if not isinstance(phase_four_hashes, dict):
         raise RuntimeError("Approved Phase 4 artifact hashes are missing; re-run and approve Phase 4.")
-    slide_path = output_paths_for_workspace(workspace)["slide_pack_path"]
+    paths = output_paths_for_workspace(workspace)
+    slide_path = paths["slide_pack_path"]
+    bidder_proof_path = paths["bidder_proof_path"]
     if sha256_file(slide_path) != phase_four_hashes.get("slide_pack_sha256"):
         raise RuntimeError("The approved Phase 4 slide pack changed after approval.")
+    if sha256_file(bidder_proof_path) != phase_four_hashes.get("bidder_proof_sha256"):
+        raise RuntimeError("The approved Phase 4 bidder-proof artifact changed after approval.")
     if PHASE_SEQUENCE.index(target_phase) < PHASE_SEQUENCE.index("phase_6_red_team_and_revision"):
         return
     phase_five_hashes = hashes.get("phase_5_visuals_and_diagrams")
@@ -380,10 +416,10 @@ def reopen_phase(workspace: Path, phase: str) -> Path:
         model["red_flag_audit"] = {"status": "unreviewed", "reviewed_artifact_sha256": None, "findings": []}
         save_response_model(model_path, model)
     cleanup_by_index = {
-        1: ("assumptions_path", "slide_pack_path", "visual_plan_path", "coverage_matrix_path", "red_team_findings_path", "red_flags_path"),
-        2: ("assumptions_path", "slide_pack_path", "visual_plan_path", "coverage_matrix_path", "red_team_findings_path", "red_flags_path"),
-        3: ("slide_pack_path", "visual_plan_path", "coverage_matrix_path", "red_team_findings_path", "red_flags_path"),
-        4: ("visual_plan_path", "coverage_matrix_path", "red_team_findings_path", "red_flags_path"),
+        1: ("approved_response_handoff_path", "assumptions_path", "slide_pack_path", "visual_plan_path", "coverage_matrix_path", "final_submission_pack_path", "red_team_findings_path", "red_flags_path"),
+        2: ("approved_response_handoff_path", "assumptions_path", "slide_pack_path", "visual_plan_path", "coverage_matrix_path", "final_submission_pack_path", "red_team_findings_path", "red_flags_path"),
+        3: ("slide_pack_path", "visual_plan_path", "coverage_matrix_path", "final_submission_pack_path", "red_team_findings_path", "red_flags_path"),
+        4: ("visual_plan_path", "coverage_matrix_path", "final_submission_pack_path", "red_team_findings_path", "red_flags_path"),
     }
     for key in cleanup_by_index[target_index]:
         paths[key].unlink(missing_ok=True)
@@ -400,6 +436,8 @@ def reopen_phase(workspace: Path, phase: str) -> Path:
     status["next_phase"] = phase
     status["phase_state"] = "reopened"
     status["user_confirmation_required"] = False
+    status["workflow_complete"] = False
+    status["submission_ready_candidate"] = False
     status["final_ready"] = False
     status["blocking_red_flag_count"] = 0
     status["warning_red_flag_count"] = 0
@@ -426,12 +464,12 @@ def workflow_next_steps(current_phase: str, next_phase: str | None, awaiting_app
         if next_phase:
             steps.append(f"After approval, run {next_phase} from the CLI or the matching VS Code task.")
         else:
-            steps.append("After approval, treat the pack as ready for human review and final refinement.")
+            steps.append("After approval, review outputs/final-submission-pack.md as the canonical final submission candidate.")
     else:
         if next_phase:
             steps.append(f"Run {next_phase} from the CLI or the matching VS Code task.")
         else:
-            steps.append("All runtime phases are complete. Perform the final human review.")
+            steps.append("All runtime phases are complete. Review outputs/final-submission-pack.md as the canonical final submission candidate.")
     return steps
 
 
@@ -449,6 +487,8 @@ def approve_current_phase(workspace: Path) -> Path:
         approved_artifact_hashes(status)[current_phase] = {
             "raw_inputs_sha256": sha256_tree(workspace / "inputs" / "raw"),
             "extraction_bundle_sha256": sha256_tree(workspace / "working" / "extracted"),
+            "extraction_recovery_sha256": sha256_file(output_paths_for_workspace(workspace)["extraction_recovery_path"]),
+            "source_pack_assessment_sha256": sha256_file(output_paths_for_workspace(workspace)["source_pack_assessment_path"]),
         }
     elif current_phase == "phase_2_requirement_framing":
         record_phase_two_baseline(workspace, status)
@@ -458,7 +498,18 @@ def approve_current_phase(workspace: Path) -> Path:
         model_path = output_paths["response_model_path"]
         response_model = load_response_model(model_path)
         validate_response_model(response_model, model_path)
+        validate_response_authoring(response_model, model_path)
+        validate_technical_response_model(response_model, model_path)
         validate_assumptions(response_model, model_path)
+        output_paths["response_authoring_path"].write_text(
+            render_response_authoring_markdown(response_model), encoding="utf-8"
+        )
+        output_paths["technical_response_model_path"].write_text(
+            render_technical_response_model_markdown(response_model), encoding="utf-8"
+        )
+        output_paths["approved_response_handoff_path"].write_text(
+            render_approved_response_handoff_markdown(response_model), encoding="utf-8"
+        )
         output_paths["assumptions_path"].write_text(
             render_assumptions_markdown(response_model), encoding="utf-8"
         )
@@ -473,6 +524,8 @@ def approve_current_phase(workspace: Path) -> Path:
         slide_text = slide_path.read_text(encoding="utf-8") if slide_path.exists() else ""
         response_model["slides"] = parse_slide_pack_markdown(slide_text)
         validate_slide_specs(response_model, slide_path)
+        validate_bidder_input_requirements(response_model, model_path, require_resolved=False)
+        output_paths["bidder_proof_path"].write_text(render_bidder_proof_markdown(response_model), encoding="utf-8")
         save_response_model(model_path, response_model)
         record_phase_four_artifacts(workspace, status)
     elif current_phase == "phase_5_visuals_and_diagrams":
@@ -502,6 +555,7 @@ def approve_current_phase(workspace: Path) -> Path:
         validate_slide_specs(response_model, slide_path)
         validate_visual_decisions(response_model, model_path)
         validate_diagram_specs(response_model, output_paths["diagram_specs_path"])
+        validate_bidder_input_requirements(response_model, model_path, require_resolved=True)
         validate_red_team_review(response_model, model_path, final_review_digest)
         coverage_rows = build_coverage_rows(response_model, final_review_digest)
         coverage_blockers = [row for row in coverage_rows if row.status != "covered"]
@@ -521,6 +575,9 @@ def approve_current_phase(workspace: Path) -> Path:
         )
         output_paths["assumptions_path"].write_text(
             render_assumptions_markdown(response_model), encoding="utf-8"
+        )
+        output_paths["bidder_proof_path"].write_text(
+            render_bidder_proof_markdown(response_model), encoding="utf-8"
         )
         output_paths["coverage_matrix_path"].write_text(
             render_coverage_matrix_markdown(coverage_rows), encoding="utf-8"
@@ -548,8 +605,10 @@ def approve_current_phase(workspace: Path) -> Path:
     if current_phase == "phase_6_red_team_and_revision":
         if final_review_digest is None:
             raise RuntimeError("Final review digest was not computed.")
+        final_submission_pack_path = write_final_submission_pack(workspace, final_review_digest)
         approved_artifact_hashes(status)["phase_6_red_team_and_revision"] = {
             "final_review_sha256": final_review_digest,
+            "final_submission_pack_sha256": sha256_file(final_submission_pack_path),
         }
     approved_value = status.get("approved_phases", [])
     approved_phases = list(approved_value) if isinstance(approved_value, list) else []
@@ -558,16 +617,155 @@ def approve_current_phase(workspace: Path) -> Path:
     status["approved_phases"] = approved_phases
     status["user_confirmation_required"] = False
     status["phase_state"] = "approved"
+    status["workflow_complete"] = False
+    status["submission_ready_candidate"] = False
+    status["final_ready"] = False
     next_phase = next_phase_after(current_phase)
     status["next_phase"] = next_phase
     if next_phase is None:
         status["current_phase"] = None
         status["current_agent"] = None
         status["current_agent_role"] = None
+        status["workflow_complete"] = True
+        status["submission_ready_candidate"] = True
         status["final_ready"] = True
     status["allowed_actions"] = ([f"run-phase {next_phase}"] if next_phase else [])
     status["next_steps"] = workflow_next_steps(current_phase, next_phase, awaiting_approval=False)
     return save_workflow_status(workspace, status)
+
+
+def validate_extraction_recovery_assessment(workspace: Path) -> None:
+    assessment_path = output_paths_for_workspace(workspace)["extraction_recovery_path"]
+    manifest_path = workspace / "working" / "extracted" / "documents.json"
+    try:
+        assessment = json.loads(assessment_path.read_text(encoding="utf-8"))
+        manifest_payload = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except FileNotFoundError as exc:
+        raise RuntimeError("Phase 1 extraction-recovery.json is missing; re-run analyze and complete the extraction recovery review.") from exc
+    except json.JSONDecodeError as exc:
+        raise RuntimeError("Phase 1 extraction-recovery.json or documents.json is invalid JSON; fix it before approving Phase 1.") from exc
+    if not isinstance(assessment, dict):
+        raise RuntimeError("Phase 1 extraction-recovery.json must be a JSON object.")
+    if not isinstance(manifest_payload, list):
+        raise RuntimeError("Phase 1 document manifest must be a JSON array; re-run analyze.")
+    try:
+        documents = [DocumentRecord(**item) for item in manifest_payload if isinstance(item, dict)]
+    except TypeError as exc:
+        raise RuntimeError("Phase 1 document manifest is invalid; re-run analyze.") from exc
+    if len(documents) != len(manifest_payload):
+        raise RuntimeError("Phase 1 document manifest entries must be objects; re-run analyze.")
+
+    if assessment.get("review_status") != "completed":
+        raise RuntimeError("Phase 1 extraction-recovery.json must be completed before approving Phase 1.")
+    overall_status = assessment.get("overall_status")
+    if overall_status not in {"clean", "recovered-with-review", "blocked"}:
+        raise RuntimeError("Phase 1 extraction-recovery.json has an invalid overall_status.")
+    rationale = assessment.get("rationale")
+    if not isinstance(rationale, str) or not rationale.strip():
+        raise RuntimeError("Phase 1 extraction-recovery.json is missing rationale.")
+    reviewer_disposition_options = assessment.get("reviewer_disposition_options")
+    if reviewer_disposition_options != ["accepted", "follow-up-required", "blocked"]:
+        raise RuntimeError("Phase 1 extraction-recovery.json has invalid reviewer_disposition_options.")
+    rows = assessment.get("document_recovery_rows")
+    if not isinstance(rows, list):
+        raise RuntimeError("Phase 1 extraction-recovery.json must list document_recovery_rows.")
+    if len(rows) != len(documents):
+        raise RuntimeError("Phase 1 extraction-recovery.json must include one recovery row per source document.")
+
+    manifest_by_path = {document.path: document for document in documents}
+    saw_recovered = False
+    saw_blocked = False
+    for row in rows:
+        if not isinstance(row, dict):
+            raise RuntimeError("Phase 1 extraction-recovery.json rows must be objects.")
+        path = row.get("path")
+        if not isinstance(path, str) or path not in manifest_by_path:
+            raise RuntimeError("Phase 1 extraction-recovery.json references an unknown document path.")
+        document = manifest_by_path[path]
+        if row.get("status") != document.status:
+            raise RuntimeError(f"Phase 1 extraction-recovery.json has stale status for {path}; re-run analyze.")
+        if row.get("extraction_method") != document.extraction_method:
+            raise RuntimeError(f"Phase 1 extraction-recovery.json has stale extraction_method for {path}; re-run analyze.")
+        if row.get("recovery_mode") != document.extraction_recovery_mode:
+            raise RuntimeError(f"Phase 1 extraction-recovery.json has stale recovery_mode for {path}; re-run analyze.")
+        if row.get("extraction_confidence") != document.extraction_confidence:
+            raise RuntimeError(f"Phase 1 extraction-recovery.json has stale extraction_confidence for {path}; re-run analyze.")
+        disposition = row.get("reviewer_disposition")
+        if disposition not in {"accepted", "follow-up-required", "blocked"}:
+            raise RuntimeError(f"Phase 1 extraction-recovery.json has an invalid reviewer_disposition for {path}.")
+        reviewer_notes = row.get("reviewer_notes")
+        if not isinstance(reviewer_notes, str):
+            raise RuntimeError(f"Phase 1 extraction-recovery.json reviewer_notes must be text for {path}.")
+        if document.extraction_recovery_mode != "native-text" and not reviewer_notes.strip():
+            raise RuntimeError(f"Phase 1 extraction-recovery.json must explain the recovery path for {path}.")
+        if document.extraction_recovery_mode == "native-text" and disposition != "accepted":
+            raise RuntimeError(f"Phase 1 extraction-recovery.json must accept clean native text for {path}.")
+        if document.extraction_recovery_mode != "native-text":
+            saw_recovered = True
+        if document.extraction_recovery_mode == "blocked" or disposition != "accepted":
+            saw_blocked = True
+
+    if saw_blocked:
+        raise RuntimeError("Phase 1 extraction recovery follow-up remains open; resolve it before approving Phase 1.")
+    if saw_recovered and overall_status != "recovered-with-review":
+        raise RuntimeError("Phase 1 extraction-recovery.json must use overall_status 'recovered-with-review' when recovery paths were accepted.")
+    if not saw_recovered and overall_status != "clean":
+        raise RuntimeError("Phase 1 extraction-recovery.json must use overall_status 'clean' when all sources were extracted natively.")
+
+
+def validate_source_pack_assessment(workspace: Path) -> None:
+    assessment_path = output_paths_for_workspace(workspace)["source_pack_assessment_path"]
+    try:
+        assessment = json.loads(assessment_path.read_text(encoding="utf-8"))
+    except FileNotFoundError as exc:
+        raise RuntimeError("Phase 1 source-pack-assessment.json is missing; re-run analyze and complete the pack review.") from exc
+    except json.JSONDecodeError as exc:
+        raise RuntimeError("Phase 1 source-pack-assessment.json is invalid JSON; fix it before approving Phase 1.") from exc
+    if not isinstance(assessment, dict):
+        raise RuntimeError("Phase 1 source-pack-assessment.json must be a JSON object.")
+
+    required_text_fields = ["pack_family", "sufficiency_status", "rationale", "merge_guidance"]
+    if assessment.get("review_status") != "completed":
+        raise RuntimeError("Phase 1 source-pack-assessment.json must be completed before approving Phase 1.")
+    for field in required_text_fields:
+        value = assessment.get(field)
+        if not isinstance(value, str) or not value.strip():
+            raise RuntimeError(f"Phase 1 source-pack-assessment.json is missing {field}.")
+
+    pack_family_options = assessment.get("pack_family_options")
+    if not isinstance(pack_family_options, list) or assessment["pack_family"] not in pack_family_options:
+        raise RuntimeError("Phase 1 source-pack-assessment.json has an invalid pack_family.")
+    sufficiency_options = assessment.get("sufficiency_status_options")
+    if not isinstance(sufficiency_options, list) or assessment["sufficiency_status"] not in sufficiency_options:
+        raise RuntimeError("Phase 1 source-pack-assessment.json has an invalid sufficiency_status.")
+
+    discovered = assessment.get("discovered_document_paths")
+    if not isinstance(discovered, list) or not all(isinstance(item, str) and item.strip() for item in discovered):
+        raise RuntimeError("Phase 1 source-pack-assessment.json must list discovered_document_paths.")
+    for field in [
+        "primary_document_paths",
+        "amendment_document_paths",
+        "clarification_document_paths",
+        "dense_annex_document_paths",
+        "missing_expected_documents",
+    ]:
+        value = assessment.get(field)
+        if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+            raise RuntimeError(f"Phase 1 source-pack-assessment.json has an invalid {field} list.")
+
+    discovered_set = {item for item in discovered if item}
+    for field in [
+        "primary_document_paths",
+        "amendment_document_paths",
+        "clarification_document_paths",
+        "dense_annex_document_paths",
+    ]:
+        for item in assessment[field]:
+            if item not in discovered_set:
+                raise RuntimeError(f"Phase 1 source-pack-assessment.json references unknown document path in {field}: {item}")
+
+    if assessment["sufficiency_status"] != "sufficient":
+        raise RuntimeError("Phase 1 source pack is still insufficient; do not approve until the missing source material is resolved.")
 
 
 def validate_phase_one_artifacts(workspace: Path, status: dict[str, object]) -> None:
@@ -580,6 +778,8 @@ def validate_phase_one_artifacts(workspace: Path, status: dict[str, object]) -> 
         )
         if phase_hashes.get("raw_inputs_sha256") != sha256_tree(workspace / "inputs" / "raw"):
             raise RuntimeError("The approved Phase 1 source changed; re-run analyze and reapprove Phase 1.")
+    validate_extraction_recovery_assessment(workspace)
+    validate_source_pack_assessment(workspace)
     extracted_dir = workspace / "working" / "extracted"
     manifest_path = extracted_dir / "documents.json"
     fragments_path = extracted_dir / "evidence-fragments.json"
@@ -629,10 +829,20 @@ def validate_phase_one_artifacts(workspace: Path, status: dict[str, object]) -> 
     if isinstance(approved_phases, list) and "phase_1_workspace_and_extraction_review" in approved_phases:
         if phase_hashes.get("extraction_bundle_sha256") != sha256_tree(extracted_dir):
             raise RuntimeError("The approved Phase 1 extraction bundle changed; re-run analyze and reapprove Phase 1.")
+        extraction_recovery_path = output_paths_for_workspace(workspace)["extraction_recovery_path"]
+        if phase_hashes.get("extraction_recovery_sha256") != sha256_file(extraction_recovery_path):
+            raise RuntimeError("The approved Phase 1 extraction-recovery assessment changed; reapprove Phase 1.")
+        source_pack_assessment_path = output_paths_for_workspace(workspace)["source_pack_assessment_path"]
+        if phase_hashes.get("source_pack_assessment_sha256") != sha256_file(source_pack_assessment_path):
+            raise RuntimeError("The approved Phase 1 source-pack assessment changed; reapprove Phase 1.")
     status["blocking_red_flag_count"] = 0
 
 
 def validate_final_ready_claim(workspace: Path, status: dict[str, object]) -> None:
+    if status.get("workflow_complete") is not True:
+        raise RuntimeError("A final-ready workflow must also be workflow_complete.")
+    if status.get("submission_ready_candidate") is not True:
+        raise RuntimeError("A final-ready workflow must also be a submission_ready_candidate.")
     if status.get("current_phase") is not None or status.get("next_phase") is not None:
         raise RuntimeError("A final-ready workflow cannot have an active or next phase.")
     validate_phase_one_artifacts(workspace, status)
@@ -643,11 +853,14 @@ def validate_final_ready_claim(workspace: Path, status: dict[str, object]) -> No
     slide_path = paths["slide_pack_path"]
     model = load_response_model(model_path)
     validate_response_model(model, model_path)
+    validate_response_authoring(model, model_path)
+    validate_technical_response_model(model, model_path)
     validate_assumptions(model, model_path)
     model["slides"] = parse_slide_pack_markdown(slide_path.read_text(encoding="utf-8"))
     validate_slide_specs(model, slide_path)
     validate_visual_decisions(model, model_path)
     validate_diagram_specs(model, paths["diagram_specs_path"])
+    validate_bidder_input_requirements(model, model_path, require_resolved=True)
     final_digest = final_review_digest_for_workspace(workspace)
     validate_red_team_review(model, model_path, final_digest)
     coverage_rows = build_coverage_rows(model, final_digest)
@@ -659,5 +872,12 @@ def validate_final_ready_claim(workspace: Path, status: dict[str, object]) -> No
     phase_six_hashes = approved_artifact_hashes(status).get("phase_6_red_team_and_revision")
     if not isinstance(phase_six_hashes, dict) or phase_six_hashes.get("final_review_sha256") != final_digest:
         raise RuntimeError("The final review digest does not match the approved Phase 6 digest.")
+    final_submission_pack_path = paths["final_submission_pack_path"]
+    if not final_submission_pack_path.exists():
+        raise RuntimeError("The final submission pack artifact is missing.")
+    if phase_six_hashes.get("final_submission_pack_sha256") != sha256_file(final_submission_pack_path):
+        raise RuntimeError("The final submission pack does not match the approved Phase 6 artifact seal.")
+    if status.get("final_submission_pack_path") != str(final_submission_pack_path):
+        raise RuntimeError("Workflow status final_submission_pack_path is stale.")
     if status.get("blocking_red_flag_count") != 0 or status.get("coverage_blocker_count", 0) != 0:
         raise RuntimeError("A final-ready workflow reports blocking findings.")

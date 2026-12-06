@@ -1,1 +1,50 @@
-[]
+[
+  {
+    "slug": "approved-view",
+    "title": "Approved View",
+    "visual_form": "Source-derived relationship view",
+    "direction": "LR",
+    "visual_decision_id": "VIS-001",
+    "source_requirement_ids": [
+      "REQ-001"
+    ],
+    "source_decision_ids": [
+      "DEC-001"
+    ],
+    "nodes": [
+      {
+        "id": "a",
+        "label": "Element A",
+        "source_requirement_ids": [
+          "REQ-001"
+        ],
+        "source_decision_ids": [
+          "DEC-001"
+        ]
+      },
+      {
+        "id": "b",
+        "label": "Element B",
+        "source_requirement_ids": [
+          "REQ-001"
+        ],
+        "source_decision_ids": [
+          "DEC-001"
+        ]
+      }
+    ],
+    "edges": [
+      {
+        "source": "a",
+        "target": "b",
+        "label": "Approved relationship",
+        "source_requirement_ids": [
+          "REQ-001"
+        ],
+        "source_decision_ids": [
+          "DEC-001"
+        ]
+      }
+    ]
+  }
+]

@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "review_status": "completed",
+  "overall_status": "clean",
+  "rationale": "The tracked sample workspace has reviewed extraction paths and any non-native recovery path was explicitly accepted.",
+  "overall_status_options": [
+    "clean",
+    "recovered-with-review",
+    "blocked"
+  ],
+  "reviewer_disposition_options": [
+    "accepted",
+    "follow-up-required",
+    "blocked"
+  ],
+  "document_recovery_rows": [
+    {
+      "path": "examples/sample-client-rfp/inputs/raw/rfp.txt",
+      "status": "extracted",
+      "extraction_method": "native-text",
+      "recovery_mode": "native-text",
+      "extraction_confidence": "high",
+      "reviewer_disposition": "accepted",
+      "reviewer_notes": "Reviewed for the tracked sample workspace and accepted as sufficient evidence for downstream agentic review."
+    }
+  ],
+  "summary_counts": {
+    "native_text": 1,
+    "markitdown": 0,
+    "sidecar_text": 0,
+    "blocked": 0
+  }
+}

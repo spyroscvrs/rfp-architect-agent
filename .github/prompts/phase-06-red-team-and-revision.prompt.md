@@ -5,13 +5,15 @@ Agent sequence:
 1. `Ledger / Coverage Mapper | Phase 6`
 2. `Anvil / Response Red Team | Phase 6`
 3. `Beacon / Red-Flag Auditor | Phase 6`
-4. `Atlas / RFP Architect | Final readiness gate`
+4. `Helix / Solution Architect | Final readiness gate`
 
 Tasks
 
 - Start only after Phase 5 is approved and unchanged.
 - Run `python -m rfp_architect run-phase <workspace> phase_6_red_team_and_revision` or the matching VS Code task to create the structural baseline.
+- Review `outputs/review/approved-response-handoff.md` first as the compact approved-response bundle.
 - Review the actual final `outputs/slide-pack.md`, not an earlier model snapshot.
+- Reopen larger approved artifacts only when a finding needs deeper wording, traceability, or source drill-down.
 - Phase 6 is review-only for artifacts approved in Phases 2-5. Do not mutate requirements, response decisions, assumptions, slides, visual decisions, or diagram specifications here.
 - If a material correction is required, block final approval and run `python -m rfp_architect reopen-phase <workspace> <owning-phase>` before the owning specialist revises anything.
 
@@ -48,7 +50,8 @@ python -m rfp_architect review-digest <workspace>
 Approval behavior
 
 - Final `approve-phase` reparses the actual slide pack, validates response-decision provenance, visuals, diagrams, semantic coverage evidence, red-team findings, Beacon findings, and all three matching review digests.
-- Final readiness requires every requirement to be `covered`, no open Beacon blocker, and no stale review.
+- Final readiness requires every requirement to be `covered`, no open Beacon blocker, no stale review, a completed workflow state, a submission-ready candidate state, and all bidder-owned input requirements resolved or explicitly marked not applicable.
+- Final `approve-phase` also writes `outputs/final-submission-pack.md`; treat that file as the canonical final submission candidate for human polish rather than treating the workflow seal alone as the deliverable.
 
 Response rules
 

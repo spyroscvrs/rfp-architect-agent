@@ -13,6 +13,7 @@ from .pipeline import (
     approve_current_phase,
     run_phase,
 )
+from .extraction import RapidOCRExtractor
 from .workspace import ANALYSIS_OUTPUTS, init_workspace, workspace_is_initialized
 from .workflow import final_review_digest_for_workspace, reopen_phase
 
@@ -48,8 +49,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 def doctor_payload(workspace: Path | None = None) -> dict[str, object]:
     extractor = MarkItDownExtractor()
+    ocr_extractor = RapidOCRExtractor()
     payload = {
         "markitdown_available": extractor.available,
+        "rapidocr_available": ocr_extractor.available,
         "workspace_ready": extractor.available,
         "workflow_mode": "vscode-copilot",
         "phase_runtime": "enforced",
@@ -58,6 +61,8 @@ def doctor_payload(workspace: Path | None = None) -> dict[str, object]:
         "markitdown_supported_suffixes": sorted(MARKITDOWN_SUFFIXES),
         "extraction_support_modes": [
             "markitdown-local",
+            "rapidocr-ocr",
+            "ocr-sidecar-text",
             "sidecar-text",
             "native-text",
             "placeholder-transparent",

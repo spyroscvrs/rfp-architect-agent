@@ -2,56 +2,8 @@
   {
     "req_id": "REQ-001",
     "kind": "explicit",
-    "category": "outcome-a",
-    "text": "Explain how outcome A will be achieved.",
-    "source_path": "examples/sample-client-rfp/inputs/raw/rfp.txt",
-    "source_excerpt": "Requirement R1: Explain how outcome A will be achieved.",
-    "source_fragment_ids": [
-      "FRAG-00002"
-    ],
-    "confidence": "high",
-    "client_requirement_id": "R1",
-    "mandatory": null,
-    "response_expected": "An explanation of how outcome A will be achieved.",
-    "status": "active"
-  },
-  {
-    "req_id": "REQ-002",
-    "kind": "explicit",
-    "category": "outcome-b",
-    "text": "Explain how outcome B will be achieved.",
-    "source_path": "examples/sample-client-rfp/inputs/raw/rfp.txt",
-    "source_excerpt": "Requirement R2: Explain how outcome B will be achieved.",
-    "source_fragment_ids": [
-      "FRAG-00003"
-    ],
-    "confidence": "high",
-    "client_requirement_id": "R2",
-    "mandatory": null,
-    "response_expected": "An explanation of how outcome B will be achieved.",
-    "status": "active"
-  },
-  {
-    "req_id": "REQ-003",
-    "kind": "explicit",
-    "category": "unresolved-information",
-    "text": "Identify any unresolved information that prevents a firm response.",
-    "source_path": "examples/sample-client-rfp/inputs/raw/rfp.txt",
-    "source_excerpt": "Requirement R3: Identify any unresolved information that prevents a firm response.",
-    "source_fragment_ids": [
-      "FRAG-00004"
-    ],
-    "confidence": "high",
-    "client_requirement_id": "R3",
-    "mandatory": null,
-    "response_expected": "A clear account of unresolved information affecting response firmness.",
-    "status": "active"
-  },
-  {
-    "req_id": "REQ-004",
-    "kind": "explicit",
-    "category": "response-boundary",
-    "text": "Do not introduce content absent from the RFP or an explicitly reviewed response decision.",
+    "category": "domain-a",
+    "text": "The response must explain how outcome A will be achieved.",
     "source_path": "examples/sample-client-rfp/inputs/raw/rfp.txt",
     "source_excerpt": "The response must not introduce subjects, components, relationships, controls, products, or delivery activities that are absent from this RFP or an explicitly reviewed response decision.",
     "source_fragment_ids": [
@@ -59,8 +11,72 @@
     ],
     "confidence": "high",
     "client_requirement_id": null,
-    "mandatory": true,
-    "response_expected": "A response containing only source-supported or explicitly reviewed content.",
+    "mandatory": null,
+    "response_expected": "solution_description",
+    "status": "active"
+  },
+  {
+    "req_id": "REQ-002",
+    "kind": "explicit",
+    "category": "domain-b",
+    "text": "The response must explain how outcome B will be achieved.",
+    "source_path": "examples/sample-client-rfp/inputs/raw/rfp.txt",
+    "source_excerpt": "The response must not introduce subjects, components, relationships, controls, products, or delivery activities that are absent from this RFP or an explicitly reviewed response decision.",
+    "source_fragment_ids": [
+      "FRAG-00005"
+    ],
+    "confidence": "high",
+    "client_requirement_id": null,
+    "mandatory": null,
+    "response_expected": "solution_description",
+    "status": "active"
+  },
+  {
+    "req_id": "REQ-003",
+    "kind": "explicit",
+    "category": "domain-c",
+    "text": "The response must explain how outcome C will be achieved.",
+    "source_path": "examples/sample-client-rfp/inputs/raw/rfp.txt",
+    "source_excerpt": "The response must not introduce subjects, components, relationships, controls, products, or delivery activities that are absent from this RFP or an explicitly reviewed response decision.",
+    "source_fragment_ids": [
+      "FRAG-00005"
+    ],
+    "confidence": "high",
+    "client_requirement_id": null,
+    "mandatory": null,
+    "response_expected": "solution_description",
+    "status": "active"
+  },
+  {
+    "req_id": "REQ-004",
+    "kind": "explicit",
+    "category": "domain-d",
+    "text": "The response must explain how outcome D will be achieved.",
+    "source_path": "examples/sample-client-rfp/inputs/raw/rfp.txt",
+    "source_excerpt": "The response must not introduce subjects, components, relationships, controls, products, or delivery activities that are absent from this RFP or an explicitly reviewed response decision.",
+    "source_fragment_ids": [
+      "FRAG-00005"
+    ],
+    "confidence": "high",
+    "client_requirement_id": null,
+    "mandatory": null,
+    "response_expected": "solution_description",
+    "status": "active"
+  },
+  {
+    "req_id": "REQ-005",
+    "kind": "explicit",
+    "category": "domain-e",
+    "text": "The response must explain how outcome E will be achieved.",
+    "source_path": "examples/sample-client-rfp/inputs/raw/rfp.txt",
+    "source_excerpt": "The response must not introduce subjects, components, relationships, controls, products, or delivery activities that are absent from this RFP or an explicitly reviewed response decision.",
+    "source_fragment_ids": [
+      "FRAG-00005"
+    ],
+    "confidence": "high",
+    "client_requirement_id": null,
+    "mandatory": null,
+    "response_expected": "solution_description",
     "status": "active"
   }
 ]

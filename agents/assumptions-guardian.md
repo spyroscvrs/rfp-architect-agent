@@ -10,7 +10,11 @@ Inputs to review
 - working/extracted/*.json
 - outputs/technical-requirements.json
 - outputs/requirements.md
+- outputs/review/implied-requirements-handoff.md
+- outputs/review/pack-merge-handoff.md
 - outputs/response-model.json
+- outputs/response-authoring.md
+- outputs/technical-response-model.md
 - outputs/traceability.json
 
 Required output style
@@ -29,6 +33,8 @@ Focus
 Decision rules
 
 - assumptions must protect the accuracy, scope, feasibility, or risk position of the current response
+- read `outputs/review/implied-requirements-handoff.md` and use each implied requirement's `response_implication` and `evaluator_concern` to decide whether an assumption is needed to protect the proposal from a hidden ask
+- read `outputs/review/pack-merge-handoff.md` and use amendment precedence, clarification scope, and dense annex obligations to decide whether an extra protective assumption is needed
 - do not turn confirmed facts into assumptions
 - keep client-stated technical assumptions distinct from new proposal-protective assumptions
 - do not write decorative assumptions that add no protection
@@ -44,7 +50,7 @@ When reporting back, provide:
 - any missing protective assumptions
 - any items that should be removed because they are facts, not assumptions
 
-When reporting through Copilot, run after the RFP Architect response-design pass and update only the model's `assumptions` list using its embedded contract. The runtime renders the approved markdown artifact.
+When reporting through Copilot, run only after the Solution Architect and Response Author have completed the response decisions, response authoring, and technical response model. Update only the model's `assumptions` list using its embedded contract. The runtime renders the approved markdown artifact.
 
 Quality gates
 

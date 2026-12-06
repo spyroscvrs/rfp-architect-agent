@@ -10,6 +10,54 @@ from rfp_architect.pipeline import analyze_workspace, approve_current_phase, run
 
 
 class AgenticRequirementExtractionTests(unittest.TestCase):
+    def _complete_phase_one_source_pack_assessment(self, workspace: Path) -> None:
+        extraction_recovery_path = workspace / "outputs" / "review" / "extraction-recovery.json"
+        extraction_recovery = json.loads(extraction_recovery_path.read_text(encoding="utf-8"))
+        if extraction_recovery.get("review_status") != "completed":
+            rows = extraction_recovery.get("document_recovery_rows", [])
+            for row in extraction_recovery.get("document_recovery_rows", []):
+                row["reviewer_disposition"] = "accepted"
+                row["reviewer_notes"] = (
+                    "Reviewed for this test workspace and accepted as sufficient evidence for agent-led requirement framing."
+                )
+            overall_status = (
+                "recovered-with-review"
+                if any(row.get("recovery_mode") != "native-text" for row in rows)
+                else "clean"
+            )
+            extraction_recovery["review_status"] = "completed"
+            extraction_recovery["overall_status"] = overall_status
+            extraction_recovery["rationale"] = (
+                "The reviewed extraction paths are acceptable for this test workspace and any non-native recovery path was explicitly checked."
+            )
+            extraction_recovery_path.write_text(json.dumps(extraction_recovery, indent=2), encoding="utf-8")
+
+        assessment_path = workspace / "outputs" / "review" / "source-pack-assessment.json"
+        assessment = json.loads(assessment_path.read_text(encoding="utf-8"))
+        discovered = assessment.get("discovered_document_paths", [])
+        assessment.update(
+            {
+                "review_status": "completed",
+                "pack_family": "full_primary_pack",
+                "sufficiency_status": "sufficient",
+                "rationale": "The test workspace contains enough primary source material to proceed into requirement framing.",
+                "merge_guidance": "Use the discovered primary document set as the controlling source unless the test adds new amendment material.",
+                "dense_annex_handling_notes": "No separate dense annex treatment is required for this test workspace.",
+                "primary_document_paths": discovered,
+                "amendment_document_paths": [],
+                "clarification_document_paths": [],
+                "dense_annex_document_paths": [],
+                "missing_expected_documents": [],
+            }
+        )
+        assessment_path.write_text(json.dumps(assessment, indent=2), encoding="utf-8")
+        review_path = workspace / "working" / "technical-requirements-review.json"
+        if review_path.exists():
+            review = json.loads(review_path.read_text(encoding="utf-8"))
+            review["source_pack_assessment_acknowledged"] = True
+            review["pack_merge_notes"] = "The Phase 1 source-pack assessment was reviewed and no additional amendment merge handling is required for this test."
+            review_path.write_text(json.dumps(review, indent=2), encoding="utf-8")
+
     def _prepare_supersession_review(self, workspace: Path, original_status: str) -> None:
         doctor_payload(workspace)
         (workspace / "inputs" / "raw" / "client-qa.md").write_text(
@@ -148,9 +196,25 @@ Client Answer: No. Alternative B is acceptable for phase 1.
             self.assertTrue(all(item["classification"] == "unreviewed" for item in review["fragment_dispositions"]))
             self.assertEqual(review["requirements"], [])
             self.assertEqual(review["qa_resolutions"], [])
+            self.assertFalse(review["source_pack_assessment_acknowledged"])
+            self.assertEqual(review["pack_merge_notes"], "")
             self.assertEqual(review["qa_effect_options"], ["clarifies", "modifies", "supersedes", "adds", "no_change"])
             self.assertIn("source_fragment_ids", review["requirement_contract"]["required_fields"])
+            self.assertIn("signal_source_fragment_ids", review["implied_requirement_contract"]["required_fields"])
+            self.assertIn("response_implication", review["implied_requirement_contract"]["required_fields"])
             self.assertIn("resulting_requirement_ids", review["qa_resolution_contract"]["required_fields"])
+            self.assertIn("review_batches", review)
+            self.assertTrue(review["review_batches"])
+            self.assertEqual(
+                [batch["batch_id"] for batch in review["review_batches"]],
+                [f"BATCH-{index:03d}" for index in range(1, len(review["review_batches"]) + 1)],
+            )
+            self.assertEqual(
+                [fragment_id for batch in review["review_batches"] for fragment_id in batch["fragment_ids"]],
+                [item["fragment_id"] for item in fragments],
+            )
+            self.assertTrue(all(batch["review_status"] == "unreviewed" for batch in review["review_batches"]))
+            self.assertTrue(all("suggested_classification" not in batch for batch in review["review_batches"]))
 
     def test_phase_two_refuses_an_unreviewed_agent_classification(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -161,9 +225,133 @@ Client Answer: No. Alternative B is acceptable for phase 1.
                 encoding="utf-8",
             )
             analyze_workspace(workspace, title="Agentic Review")
+            self._complete_phase_one_source_pack_assessment(workspace)
             approve_current_phase(workspace)
 
             with self.assertRaisesRegex(RuntimeError, "technical-requirements-review.json.*unreviewed"):
+                run_phase(workspace, "phase_2_requirement_framing")
+
+    def test_phase_two_requires_source_pack_assessment_acknowledgement(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            workspace = Path(tmp) / "client-rfp"
+            doctor_payload(workspace)
+            (workspace / "inputs" / "raw" / "requirements.md").write_text(
+                "Describe the proposed deployment topology.",
+                encoding="utf-8",
+            )
+            analyze_workspace(workspace, title="Agentic Review")
+            self._complete_phase_one_source_pack_assessment(workspace)
+
+            review_path = workspace / "working" / "technical-requirements-review.json"
+            review = json.loads(review_path.read_text(encoding="utf-8"))
+            for disposition in review["fragment_dispositions"]:
+                disposition["classification"] = "technical_requirement"
+                disposition["confidence"] = "high"
+                disposition["reasoning"] = "Reviewed in source context."
+            fragment_id = review["fragment_dispositions"][0]["fragment_id"]
+            review["review_status"] = "completed"
+            review["requirements"] = [
+                {
+                    "req_id": "TECH-001",
+                    "kind": "explicit",
+                    "category": "domain-a",
+                    "text": "Describe the proposed deployment topology.",
+                    "source_fragment_ids": [fragment_id],
+                    "confidence": "high",
+                    "status": "active",
+                }
+            ]
+            review["source_pack_assessment_acknowledged"] = False
+            review["pack_merge_notes"] = ""
+            review_path.write_text(json.dumps(review, indent=2), encoding="utf-8")
+
+            approve_current_phase(workspace)
+            with self.assertRaisesRegex(RuntimeError, "source-pack assessment"):
+                run_phase(workspace, "phase_2_requirement_framing")
+
+    def test_phase_two_rejects_review_batches_that_do_not_cover_every_fragment_once(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            workspace = Path(tmp) / "client-rfp"
+            doctor_payload(workspace)
+            (workspace / "inputs" / "raw" / "requirements.md").write_text(
+                "Describe the proposed deployment topology.\nExplain resilience controls.\n",
+                encoding="utf-8",
+            )
+            analyze_workspace(workspace, title="Agentic Review")
+            self._complete_phase_one_source_pack_assessment(workspace)
+
+            review_path = workspace / "working" / "technical-requirements-review.json"
+            review = json.loads(review_path.read_text(encoding="utf-8"))
+            fragment_id = review["fragment_dispositions"][0]["fragment_id"]
+            for index, disposition in enumerate(review["fragment_dispositions"]):
+                disposition["classification"] = "technical_requirement" if index == 0 else "technical_context"
+                disposition["confidence"] = "high"
+                disposition["reasoning"] = "Reviewed in source context."
+            review["review_status"] = "completed"
+            review["requirements"] = [
+                {
+                    "req_id": "TECH-001",
+                    "kind": "explicit",
+                    "category": "domain-a",
+                    "text": "Describe the proposed deployment topology.",
+                    "source_fragment_ids": [fragment_id],
+                    "confidence": "high",
+                    "status": "active",
+                }
+            ]
+            review["review_batches"] = [
+                {
+                    "batch_id": "BATCH-001",
+                    "document_path": "requirements.md",
+                    "fragment_ids": [fragment_id],
+                    "fragment_count": 1,
+                    "line_start": 1,
+                    "line_end": 1,
+                    "review_status": "completed",
+                }
+            ]
+            review_path.write_text(json.dumps(review, indent=2), encoding="utf-8")
+
+            approve_current_phase(workspace)
+            with self.assertRaisesRegex(RuntimeError, "review_batches must cover every source fragment exactly once"):
+                run_phase(workspace, "phase_2_requirement_framing")
+
+    def test_phase_two_rejects_semantic_hints_in_review_batches(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            workspace = Path(tmp) / "client-rfp"
+            doctor_payload(workspace)
+            (workspace / "inputs" / "raw" / "requirements.md").write_text(
+                "Describe the proposed deployment topology.\n",
+                encoding="utf-8",
+            )
+            analyze_workspace(workspace, title="Agentic Review")
+            self._complete_phase_one_source_pack_assessment(workspace)
+
+            review_path = workspace / "working" / "technical-requirements-review.json"
+            review = json.loads(review_path.read_text(encoding="utf-8"))
+            fragment_id = review["fragment_dispositions"][0]["fragment_id"]
+            for disposition in review["fragment_dispositions"]:
+                disposition["classification"] = "technical_requirement"
+                disposition["confidence"] = "high"
+                disposition["reasoning"] = "Reviewed in source context."
+            review["review_status"] = "completed"
+            review["requirements"] = [
+                {
+                    "req_id": "TECH-001",
+                    "kind": "explicit",
+                    "category": "domain-a",
+                    "text": "Describe the proposed deployment topology.",
+                    "source_fragment_ids": [fragment_id],
+                    "confidence": "high",
+                    "status": "active",
+                }
+            ]
+            review["review_batches"][0]["review_status"] = "completed"
+            review["review_batches"][0]["suggested_classification"] = "technical_requirement"
+            review_path.write_text(json.dumps(review, indent=2), encoding="utf-8")
+
+            approve_current_phase(workspace)
+            with self.assertRaisesRegex(RuntimeError, "review_batches must stay organizational only"):
                 run_phase(workspace, "phase_2_requirement_framing")
 
     def test_phase_two_uses_agent_classification_without_requirement_keywords(self) -> None:
@@ -205,6 +393,7 @@ Client Answer: No. Alternative B is acceptable for phase 1.
             ]
             review_path.write_text(json.dumps(review, indent=2), encoding="utf-8")
 
+            self._complete_phase_one_source_pack_assessment(workspace)
             approve_current_phase(workspace)
             run_phase(workspace, "phase_2_requirement_framing")
 
@@ -216,6 +405,93 @@ Client Answer: No. Alternative B is acceptable for phase 1.
             self.assertIn("Explain how outcome A will be achieved", requirements_text)
             self.assertEqual(traceability[0]["source_fragment_ids"], [target["fragment_id"]])
             self.assertEqual(technical_requirements["requirements"][0]["req_id"], "TECH-001")
+
+    def test_implied_requirement_requires_structured_signal_and_response_fields(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            workspace = Path(tmp) / "client-rfp"
+            doctor_payload(workspace)
+            (workspace / "inputs" / "raw" / "signals.md").write_text(
+                "The client emphasizes operational continuity and executive confidence during migration.\n",
+                encoding="utf-8",
+            )
+            analyze_workspace(workspace, title="Implied Requirement Review")
+            fragments = json.loads(
+                (workspace / "working" / "extracted" / "evidence-fragments.json").read_text(encoding="utf-8")
+            )
+            target = fragments[0]
+            review_path = workspace / "working" / "technical-requirements-review.json"
+            review = json.loads(review_path.read_text(encoding="utf-8"))
+            review["fragment_dispositions"][0].update(
+                classification="technical_context",
+                confidence="high",
+                reasoning="The sentence implies a migration-assurance expectation rather than a direct obligation.",
+            )
+            review["review_status"] = "completed"
+            review["requirements"] = [
+                {
+                    "req_id": "IMP-001",
+                    "kind": "implied",
+                    "category": "migration-confidence",
+                    "text": "Show a migration approach that protects continuity and executive confidence.",
+                    "source_fragment_ids": [target["fragment_id"]],
+                    "confidence": "high",
+                    "status": "active",
+                    "signal_source_fragment_ids": [target["fragment_id"]],
+                    "why_it_is_implied": "The source emphasizes continuity and stakeholder confidence without framing it as a formal shall statement.",
+                    "evaluator_concern": "The evaluator is likely testing whether transition risk is actively controlled.",
+                }
+            ]
+            review_path.write_text(json.dumps(review, indent=2), encoding="utf-8")
+            self._complete_phase_one_source_pack_assessment(workspace)
+            approve_current_phase(workspace)
+
+            with self.assertRaisesRegex(RuntimeError, "implied requirement IMP-001 response_implication must be non-empty text"):
+                run_phase(workspace, "phase_2_requirement_framing")
+
+    def test_implied_requirement_renders_its_evaluator_concern_and_response_implication(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            workspace = Path(tmp) / "client-rfp"
+            doctor_payload(workspace)
+            (workspace / "inputs" / "raw" / "signals.md").write_text(
+                "The client emphasizes operational continuity and executive confidence during migration.\n",
+                encoding="utf-8",
+            )
+            analyze_workspace(workspace, title="Implied Requirement Review")
+            fragments = json.loads(
+                (workspace / "working" / "extracted" / "evidence-fragments.json").read_text(encoding="utf-8")
+            )
+            target = fragments[0]
+            review_path = workspace / "working" / "technical-requirements-review.json"
+            review = json.loads(review_path.read_text(encoding="utf-8"))
+            review["fragment_dispositions"][0].update(
+                classification="technical_context",
+                confidence="high",
+                reasoning="The sentence implies a migration-assurance expectation rather than a direct obligation.",
+            )
+            review["review_status"] = "completed"
+            review["requirements"] = [
+                {
+                    "req_id": "IMP-001",
+                    "kind": "implied",
+                    "category": "migration-confidence",
+                    "text": "Show a migration approach that protects continuity and executive confidence.",
+                    "source_fragment_ids": [target["fragment_id"]],
+                    "confidence": "high",
+                    "status": "active",
+                    "signal_source_fragment_ids": [target["fragment_id"]],
+                    "why_it_is_implied": "The source emphasizes continuity and stakeholder confidence without framing it as a formal shall statement.",
+                    "evaluator_concern": "The evaluator is likely testing whether transition risk is actively controlled.",
+                    "response_implication": "Add an explicit migration-assurance storyline and controls-oriented transition messaging.",
+                }
+            ]
+            review_path.write_text(json.dumps(review, indent=2), encoding="utf-8")
+            self._complete_phase_one_source_pack_assessment(workspace)
+            approve_current_phase(workspace)
+            run_phase(workspace, "phase_2_requirement_framing")
+
+            requirements_text = (workspace / "outputs" / "requirements.md").read_text(encoding="utf-8")
+            self.assertIn("Evaluator concern", requirements_text)
+            self.assertIn("Response implication", requirements_text)
 
     def test_response_expected_must_be_text_when_present(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -250,6 +526,7 @@ Client Answer: No. Alternative B is acceptable for phase 1.
                 }
             ]
             review_path.write_text(json.dumps(review, indent=2), encoding="utf-8")
+            self._complete_phase_one_source_pack_assessment(workspace)
             approve_current_phase(workspace)
 
             with self.assertRaisesRegex(RuntimeError, "response_expected must be text"):
@@ -285,6 +562,7 @@ Client Answer: No. Alternative B is acceptable for phase 1.
                 }
             ]
             review_path.write_text(json.dumps(review, indent=2), encoding="utf-8")
+            self._complete_phase_one_source_pack_assessment(workspace)
             approve_current_phase(workspace)
 
             with self.assertRaisesRegex(RuntimeError, "active requirement TECH-001 needs technical source evidence"):
@@ -327,6 +605,7 @@ Client Answer: No. Alternative B is acceptable for phase 1.
                 }
             ]
             review_path.write_text(json.dumps(review, indent=2), encoding="utf-8")
+            self._complete_phase_one_source_pack_assessment(workspace)
             approve_current_phase(workspace)
 
             with self.assertRaisesRegex(RuntimeError, "question-derived requirement REQ-001 needs an authoritative Q&A resolution"):
@@ -366,6 +645,7 @@ Client Answer: No. Alternative B is acceptable for phase 1.
                 }
             ]
             review_path.write_text(json.dumps(review, indent=2), encoding="utf-8")
+            self._complete_phase_one_source_pack_assessment(workspace)
             approve_current_phase(workspace)
 
             with self.assertRaisesRegex(RuntimeError, "question fragment.*technical_question"):
@@ -382,6 +662,7 @@ Client Answer: No. Alternative B is acceptable for phase 1.
             review["qa_resolutions"][0]["resolution_id"] = ""
             review["qa_resolutions"][0]["reasoning"] = ""
             review_path.write_text(json.dumps(review, indent=2), encoding="utf-8")
+            self._complete_phase_one_source_pack_assessment(workspace)
             approve_current_phase(workspace)
 
             with self.assertRaisesRegex(RuntimeError, "Q&A resolution IDs must be present and unique"):
@@ -399,6 +680,7 @@ Client Answer: No. Alternative B is acceptable for phase 1.
             review["qa_resolutions"][0]["affected_requirement_ids"] = []
             review["qa_resolutions"][0]["resulting_requirement_ids"] = []
             review_path.write_text(json.dumps(review, indent=2), encoding="utf-8")
+            self._complete_phase_one_source_pack_assessment(workspace)
             approve_current_phase(workspace)
 
             with self.assertRaisesRegex(RuntimeError, "modifying Q&A resolutions need affected and resulting requirement IDs"):
@@ -413,6 +695,7 @@ Client Answer: No. Alternative B is acceptable for phase 1.
             for requirement in review["requirements"]:
                 requirement["confidence"] = "high"
             review_path.write_text(json.dumps(review, indent=2), encoding="utf-8")
+            self._complete_phase_one_source_pack_assessment(workspace)
             approve_current_phase(workspace)
 
             with self.assertRaisesRegex(RuntimeError, "superseded requirements must have status superseded"):
@@ -428,6 +711,7 @@ Client Answer: No. Alternative B is acceptable for phase 1.
             review["requirements"][1]["confidence"] = "high"
             review["requirements"][1]["source_fragment_ids"] = review["requirements"][0]["source_fragment_ids"]
             review_path.write_text(json.dumps(review, indent=2), encoding="utf-8")
+            self._complete_phase_one_source_pack_assessment(workspace)
             approve_current_phase(workspace)
 
             with self.assertRaisesRegex(RuntimeError, "resulting requirement TECH-002 must cite its authoritative question and answer"):
@@ -448,6 +732,7 @@ Client Answer: No. Alternative B is acceptable for phase 1.
             resolution["resulting_requirement_ids"] = []
             resolution["reasoning"] = "The answer does not change an existing requirement."
             review_path.write_text(json.dumps(review, indent=2), encoding="utf-8")
+            self._complete_phase_one_source_pack_assessment(workspace)
             approve_current_phase(workspace)
 
             with self.assertRaisesRegex(RuntimeError, "no-change answer cannot source active requirement TECH-002"):
@@ -466,6 +751,7 @@ Client Answer: No. Alternative B is acceptable for phase 1.
             resolution["affected_requirement_ids"] = []
             resolution["reasoning"] = "The answer adds the resulting requirement."
             review_path.write_text(json.dumps(review, indent=2), encoding="utf-8")
+            self._complete_phase_one_source_pack_assessment(workspace)
             approve_current_phase(workspace)
 
             with self.assertRaisesRegex(RuntimeError, "superseded requirement TECH-001 lacks a modifying or superseding resolution"):
@@ -480,6 +766,7 @@ Client Answer: No. Alternative B is acceptable for phase 1.
             for requirement in review["requirements"]:
                 requirement["confidence"] = "high"
             review_path.write_text(json.dumps(review, indent=2), encoding="utf-8")
+            self._complete_phase_one_source_pack_assessment(workspace)
             approve_current_phase(workspace)
 
             run_phase(workspace, "phase_2_requirement_framing")
@@ -492,6 +779,7 @@ Client Answer: No. Alternative B is acceptable for phase 1.
         with tempfile.TemporaryDirectory() as tmp:
             workspace = Path(tmp) / "client-rfp"
             self._prepare_supersession_review(workspace, original_status="superseded")
+            self._complete_phase_one_source_pack_assessment(workspace)
             approve_current_phase(workspace)
 
             with self.assertRaisesRegex(RuntimeError, "requirement TECH-001 needs a confidence value"):
@@ -507,6 +795,7 @@ Client Answer: No. Alternative B is acceptable for phase 1.
             review["requirements"][1]["confidence"] = "high"
             review["requirements"][1].pop("status")
             review_path.write_text(json.dumps(review, indent=2), encoding="utf-8")
+            self._complete_phase_one_source_pack_assessment(workspace)
             approve_current_phase(workspace)
 
             with self.assertRaisesRegex(RuntimeError, "requirement TECH-002 needs an explicit status"):
@@ -522,6 +811,7 @@ Client Answer: No. Alternative B is acceptable for phase 1.
             review["requirements"][1]["confidence"] = "high"
             review["requirements"][1]["mandatory"] = "yes"
             review_path.write_text(json.dumps(review, indent=2), encoding="utf-8")
+            self._complete_phase_one_source_pack_assessment(workspace)
             approve_current_phase(workspace)
 
             with self.assertRaisesRegex(RuntimeError, "requirement TECH-002 mandatory must be boolean or null"):
@@ -554,6 +844,7 @@ Client Answer: No. Alternative B is acceptable for phase 1.
             red_flags = result.red_flags_path.read_text(encoding="utf-8")
             self.assertEqual(status["blocking_red_flag_count"], 1)
             self.assertIn("No source documents", red_flags)
+            self._complete_phase_one_source_pack_assessment(workspace)
             with self.assertRaisesRegex(RuntimeError, "no source documents"):
                 approve_current_phase(workspace)
 

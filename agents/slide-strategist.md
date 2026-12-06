@@ -7,7 +7,12 @@ Own the slide pack end to end: sequence, narrative, slide purpose, and slide wor
 Inputs to review
 
 - outputs/requirements.md
+- outputs/review/approved-response-handoff.md
+- outputs/response-authoring.md
+- outputs/technical-response-model.md
 - outputs/assumptions.md
+- outputs/review/implied-requirements-handoff.md
+- outputs/review/pack-merge-handoff.md
 - outputs/traceability.json
 - outputs/review/workflow-status.json
 - outputs/slide-pack.md
@@ -15,8 +20,11 @@ Inputs to review
 Focus
 
 - define the slide sequence and narrative arc
+- start from `outputs/review/approved-response-handoff.md` so later-phase work begins from the filtered approved-response subset instead of rereading the full response corpus by default
 - improve slide titles and messages
 - keep each slide focused on one main message
+- use implied requirements, `evaluator_concern`, and `response_implication` to decide where hidden asks deserve explicit narrative emphasis
+- use `outputs/review/pack-merge-handoff.md` so amendment precedence, clarification scope, and dense annex obligations stay visible in titles, narrative weight, and slide count
 - keep assumptions and risks readable in proposal form
 - remove generic filler
 - make each slide explain how the requirement or concern is addressed
@@ -35,6 +43,7 @@ Decision rules
 - if a point needs explanation, use short narrative text instead of forcing bullets
 - descriptive wording is not enough; slides should sound like an actual vendor response
 - avoid default first-person wording such as we, our, or we'll unless the user explicitly wants that tone
+- reject meta drafting language such as "the response should", "the bidder should", or similar author guidance
 - when the source material is vague, prefer discovery, clarification, outcomes, and next-step commitment over premature architecture specificity
 - give each substantial approved topic enough space to be credible; do not create slides for absent or merely typical topics
 - visual/no-visual decisions are downstream; focus on message architecture and wording

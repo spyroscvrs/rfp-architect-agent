@@ -54,6 +54,14 @@ class DomainAgnosticRfpTests(unittest.TestCase):
             "content_type": "prose",
             "content": "The response addresses outcome A.",
         }]
+        model["visual_strategy_review"] = {
+            "review_status": "completed",
+            "overall_strategy": "Use diagrams only where they explain approved response content more clearly than prose.",
+            "supplemental_visual_notes": "Keep visuals selective and message-led.",
+            "diagram_set_sufficiency_rationale": "The selected visual set is sufficient because the approved pack has only one message that benefits from a diagram.",
+            "alternative_visual_options_reviewed": "A comparison-table visual and a process flow were considered, but neither would improve the single approved message.",
+            "why_all_content_only_is_acceptable": "The approved pack contains a single straightforward response message that is clearer in prose.",
+        }
         model["visual_decisions"] = [{
             "visual_decision_id": "VIS-001",
             "slide_number": 1,
@@ -440,29 +448,35 @@ class DomainAgnosticRfpTests(unittest.TestCase):
             confidence="high",
         )
         model = response_model_to_json("Domain-neutral RFP", [requirement])
-        model["response_decisions"] = [
-            {
-                "decision_id": "DEC-001",
-                "statement": "Address outcome A.",
-                "source_requirement_ids": ["REQ-001"],
-                "source_fragment_ids": ["FRAG-00001"],
-                "confidence": "high",
-                "review_status": "approved",
-            }
-        ]
+        model["response_review_status"] = "completed"
+        model["response_decisions"] = [{
+            "decision_id": "DEC-001",
+            "statement": "Address outcome A.",
+            "source_requirement_ids": ["REQ-001"],
+            "source_fragment_ids": ["FRAG-00001"],
+            "confidence": "high",
+            "review_status": "approved",
+        }]
         model["slides"] = [
             {
                 "slide_number": 1,
-                "title": "Response to outcome A",
+                "title": "Outcome A",
                 "subtitle": "Reviewed response",
-                "response_intent": "Address the approved requirement.",
+                "response_intent": "Address REQ-001.",
                 "linked_requirement_ids": ["REQ-001"],
                 "source_decision_ids": ["DEC-001"],
-                "visual": "None",
                 "content_type": "prose",
                 "content": "The response addresses outcome A through the approved decision.",
             }
         ]
+        model["visual_strategy_review"] = {
+            "review_status": "completed",
+            "overall_strategy": "Keep visuals selective.",
+            "supplemental_visual_notes": "No extra notes.",
+            "diagram_set_sufficiency_rationale": "No diagram set is needed because prose already carries the approved message clearly.",
+            "alternative_visual_options_reviewed": "A relationship view was considered, but it would duplicate the single approved prose message.",
+            "why_all_content_only_is_acceptable": "The single approved message is clearer in prose.",
+        }
         model["visual_decisions"] = [
             {
                 "visual_decision_id": "VIS-001",
@@ -477,6 +491,37 @@ class DomainAgnosticRfpTests(unittest.TestCase):
         ]
 
         with self.assertRaisesRegex(RuntimeError, "rationale must be text"):
+            validate_visual_decisions(model, Path("response-model.json"))
+
+    def test_visual_review_rejects_silent_all_content_only_plan_without_pack_level_acknowledgement(self) -> None:
+        model = self._reviewed_model()
+        strategy = cast(dict[str, object], model["visual_strategy_review"])
+        strategy["why_all_content_only_is_acceptable"] = ""
+
+        with self.assertRaisesRegex(RuntimeError, "why_all_content_only_is_acceptable must be non-empty text"):
+            validate_visual_decisions(model, Path("response-model.json"))
+
+    def test_visual_review_requires_strategy_summary(self) -> None:
+        model = self._reviewed_model_with_diagram()
+        model.pop("visual_strategy_review")
+
+        with self.assertRaisesRegex(RuntimeError, "visual_strategy_review must be an object"):
+            validate_visual_decisions(model, Path("response-model.json"))
+
+    def test_visual_review_requires_diagram_set_sufficiency_rationale_when_diagrams_are_used(self) -> None:
+        model = self._reviewed_model_with_diagram()
+        strategy = cast(dict[str, object], model["visual_strategy_review"])
+        strategy["diagram_set_sufficiency_rationale"] = ""
+
+        with self.assertRaisesRegex(RuntimeError, "diagram_set_sufficiency_rationale must be non-empty text"):
+            validate_visual_decisions(model, Path("response-model.json"))
+
+    def test_visual_review_requires_alternative_visual_options_review(self) -> None:
+        model = self._reviewed_model_with_diagram()
+        strategy = cast(dict[str, object], model["visual_strategy_review"])
+        strategy["alternative_visual_options_reviewed"] = ""
+
+        with self.assertRaisesRegex(RuntimeError, "alternative_visual_options_reviewed must be non-empty text"):
             validate_visual_decisions(model, Path("response-model.json"))
 
     def test_visual_review_rejects_numeric_decision_ids(self) -> None:

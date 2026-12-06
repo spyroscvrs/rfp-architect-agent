@@ -28,38 +28,51 @@
   "user_confirmation_required": false,
   "extracted_document_count": 1,
   "source_fragment_count": 5,
-  "candidate_requirement_count": 4,
+  "candidate_requirement_count": 5,
   "requirement_review_status": "completed",
+  "workflow_complete": true,
+  "submission_ready_candidate": true,
+  "final_ready": true,
   "blocking_red_flag_count": 0,
-  "warning_red_flag_count": 1,
+  "warning_red_flag_count": 0,
   "next_steps": [
     "Open outputs/review/workflow-status.json and the matching .github/prompts phase file in VS Code.",
     "All runtime phases are complete. Perform the final human review."
   ],
   "approved_artifact_hashes": {
-    "phase_2_requirement_framing": {
-      "technical_requirements_sha256": "8b92f632e18a4ee2a8dbb45c3fb35cd956ebcc6991e1da5c43241372a35cfacd",
-      "traceability_sha256": "aa7a5d6031680c35c487038e7cb92e83ab79724421df4697837e5287c750e95a",
-      "requirements_digest": "bc8e3539ca46f60ca8a35b24fcda5162a68f0e584ceb0674a829812cc79d519e",
-      "source_evidence_sha256": "c91429c5467aa18cddd12210f02c1a3c46db1e13a52deebe6ba2375f36b473d3"
-    },
-    "phase_3_assumptions": {
-      "response_and_assumptions_sha256": "1f3564362146f3c48a75b24134265f92d139989eb15348bc820d03a50346ff7e"
-    },
-    "phase_4_slide_strategy_and_drafting": {
-      "slide_pack_sha256": "ea7733110351c590fe592d90145ebb163828ff23ede4200203f91eac7c78fa57"
-    },
-    "phase_5_visuals_and_diagrams": {
-      "visual_artifacts_sha256": "844d7ad312a971543ffee0f2f137d6acd5bd4e0f5f3748eff8872fccbb1e59f3"
-    },
-    "phase_6_red_team_and_revision": {
-      "final_review_sha256": "88e49db186a017f6317301c1e6a5668c65c0d2d72efc6b5a916bc9ee272f2037"
-    },
     "phase_1_workspace_and_extraction_review": {
       "raw_inputs_sha256": "a0c96a9b897f7b15fa14cffb4c1c481c64dd0b1aa0035da8f7b771751280db22",
-      "extraction_bundle_sha256": "76d3a0c88d9793890a0dd45ebae82261dedf6e080ae812d9f4000f76d908c99f"
+      "extraction_bundle_sha256": "078c3e460eb4305280e743163d9450cb2011bc01ed3365b45823721874656854",
+      "extraction_recovery_sha256": "9f321c138373cd144b06db2c0fae09eb645bcdf74785e08fab494e42f3e25946",
+      "source_pack_assessment_sha256": "8975a3728600c4f8f1cb93ec1a474e6074c684e7532351996a41dd9042be43d1"
+    },
+    "phase_2_requirement_framing": {
+      "technical_requirements_sha256": "a7715c98187640073e3491a6b9133f2a2a511c9d7307d7c60a5f011632ea9ca2",
+      "traceability_sha256": "4572307693057d17716b79c0b354e131e0125420b50889c4137a6cdd78058018",
+      "requirements_digest": "4b7e1da6c495a813aa22a6a5290b33ccde91248d618133d199335c995ee01cbc",
+      "source_evidence_sha256": "7a90ab980f269b9bf797dcfbf827ced789547998dfd95fe4996bae15c207eab7"
+    },
+    "phase_3_assumptions": {
+      "response_and_assumptions_sha256": "1d6b0f8e854c9e10900726f6d9e2fb813e8f40a36a2ea44835b2d6e90201b369",
+      "approved_response_handoff_sha256": "bf991cef8bfdd7c018868e959dca2db96f5e1d200d8870ee2236deb63c3a8b94"
+    },
+    "phase_4_slide_strategy_and_drafting": {
+      "slide_pack_sha256": "88a65ba56c472516f3b2d51e76a3badf1f47d6a5a0e730e978f286b701fcae56",
+      "bidder_proof_sha256": "ebbf1a1a6d666a6a1ea04142a80d94df8299be4ed69a290b3dc41acacf457ce5"
+    },
+    "phase_5_visuals_and_diagrams": {
+      "visual_artifacts_sha256": "3d4c1935ff9118ce08210e32e0a8a403fa02cdd12b6b6ecd4a3c53852f122636"
+    },
+    "phase_6_red_team_and_revision": {
+      "final_review_sha256": "85818773ad2f0caa7648f2f39ed16a3fa7ffd96d3b5ad0817143b197cf86e199",
+      "final_submission_pack_sha256": "bcf0bc3bcf898d3350c9082e793a3b4546f2e590126953f6149b3b2f727cc410"
     }
   },
   "coverage_blocker_count": 0,
-  "final_ready": true
+  "final_submission_pack_path": "/Users/spyroscouvaras/rfp-architect-agent/examples/sample-client-rfp/outputs/final-submission-pack.md",
+  "readiness_contract": {
+    "workflow_complete": "All runtime phases are approved.",
+    "submission_ready_candidate": "The reviewed response content passed coverage, bidder-proof, and final audit checks.",
+    "final_ready": "The canonical outputs/final-submission-pack.md artifact exists and matches the approved Phase 6 seal."
+  }
 }

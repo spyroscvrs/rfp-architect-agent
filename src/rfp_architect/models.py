@@ -39,6 +39,8 @@ class DocumentRecord:
     status: str
     content: str
     extraction_method: str
+    extraction_recovery_mode: str = "blocked"
+    extraction_confidence: str = "blocked"
     artifact_path: str | None = None
     structured_artifact_path: str | None = None
     structured_content: dict[str, object] | None = None
@@ -50,6 +52,8 @@ class DocumentRecord:
             "status": self.status,
             "content": self.content,
             "extraction_method": self.extraction_method,
+            "extraction_recovery_mode": self.extraction_recovery_mode,
+            "extraction_confidence": self.extraction_confidence,
             "artifact_path": self.artifact_path,
             "structured_artifact_path": self.structured_artifact_path,
         }
@@ -64,10 +68,14 @@ class Requirement:
     source_path: str
     source_excerpt: str
     source_fragment_ids: list[str] = field(default_factory=list)
+    signal_source_fragment_ids: list[str] = field(default_factory=list)
     confidence: str | None = None
     client_requirement_id: str | None = None
     mandatory: bool | None = None
     response_expected: str | None = None
+    why_it_is_implied: str | None = None
+    evaluator_concern: str | None = None
+    response_implication: str | None = None
     status: str = "active"
 
 
@@ -104,13 +112,23 @@ class AnalysisResult:
     technical_requirements_path: Path
     requirements_path: Path
     response_model_path: Path
+    response_authoring_path: Path
+    technical_response_model_path: Path
+    approved_response_handoff_path: Path
     assumptions_path: Path
+    bidder_proof_path: Path
     slide_pack_path: Path
     visual_plan_path: Path
     traceability_path: Path
     coverage_matrix_path: Path
+    final_submission_pack_path: Path
     diagram_specs_path: Path
     specialist_sequence_path: Path
+    extraction_recovery_path: Path
+    source_pack_assessment_path: Path
+    pack_merge_handoff_path: Path
+    requirement_framing_review_path: Path
+    implied_requirements_handoff_path: Path
     red_flags_path: Path
     red_team_findings_path: Path
     workflow_status_path: Path
@@ -134,10 +152,10 @@ PHASE_SEQUENCE = [
 ]
 
 PHASE_METADATA = {
-    "phase_1_workspace_and_extraction_review": {"agent": "Atlas", "role": "RFP Architect", "created_attrs": ["extraction_review_path", "red_flags_path", "specialist_sequence_path", "workflow_status_path"]},
-    "phase_2_requirement_framing": {"agent": "Scribe + Signal", "role": "Requirements and Implied Requirements", "created_attrs": ["technical_requirements_path", "requirements_path", "traceability_path", "response_model_path"]},
-    "phase_3_assumptions": {"agent": "Atlas + Shield", "role": "Response Design and Assumptions", "created_attrs": ["response_model_path", "assumptions_path"]},
-    "phase_4_slide_strategy_and_drafting": {"agent": "Forge", "role": "Slide Strategist", "created_attrs": ["slide_pack_path"]},
+    "phase_1_workspace_and_extraction_review": {"agent": "Helix", "role": "Solution Architect", "created_attrs": ["extraction_review_path", "extraction_recovery_path", "source_pack_assessment_path", "requirement_framing_review_path", "red_flags_path", "specialist_sequence_path", "workflow_status_path"]},
+    "phase_2_requirement_framing": {"agent": "Scribe + Signal", "role": "Requirements and Implied Requirements", "created_attrs": ["technical_requirements_path", "requirements_path", "traceability_path", "response_model_path", "implied_requirements_handoff_path", "pack_merge_handoff_path"]},
+    "phase_3_assumptions": {"agent": "Helix + Quill + Shield", "role": "Solution Architecture, Response Authoring, and Assumptions", "created_attrs": ["response_model_path", "response_authoring_path", "technical_response_model_path", "approved_response_handoff_path", "assumptions_path"]},
+    "phase_4_slide_strategy_and_drafting": {"agent": "Forge + Proof", "role": "Slide Strategy and Bidder Proof Mapping", "created_attrs": ["slide_pack_path", "bidder_proof_path"]},
     "phase_5_visuals_and_diagrams": {"agent": "Lens + Vector", "role": "Visual Strategy and Diagram Generation", "created_attrs": ["visual_plan_path", "diagram_specs_path"]},
     "phase_6_red_team_and_revision": {"agent": "Ledger + Anvil + Beacon", "role": "Coverage, Red Team, and Final Audit", "created_attrs": ["coverage_matrix_path", "red_team_findings_path", "slide_pack_path", "visual_plan_path", "diagram_specs_path"]},
 }
@@ -147,10 +165,15 @@ LATER_PHASE_OUTPUT_ATTRS = [
     "requirements_path",
     "traceability_path",
     "response_model_path",
+    "response_authoring_path",
+    "technical_response_model_path",
+    "approved_response_handoff_path",
     "assumptions_path",
+    "bidder_proof_path",
     "slide_pack_path",
     "visual_plan_path",
     "coverage_matrix_path",
+    "final_submission_pack_path",
     "diagram_specs_path",
     "red_team_findings_path",
 ]

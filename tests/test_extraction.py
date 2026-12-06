@@ -47,6 +47,75 @@ class ExtractionBehaviorTests(unittest.TestCase):
 
             self.assertIn("café", text)
 
+    def test_load_documents_assigns_extraction_recovery_metadata(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            raw = Path(tmp)
+            (raw / "context.txt").write_text("Explain how outcome A will be achieved.", encoding="utf-8")
+            (raw / "source.pdf").write_bytes(b"%PDF-1.4 placeholder")
+            (raw / "source.pdf.txt").write_text(
+                "Explain how outcome B will be achieved.",
+                encoding="utf-8",
+            )
+
+            documents = load_documents(raw)
+
+            by_name = {Path(document.path).name: document for document in documents}
+            self.assertEqual(by_name["context.txt"].extraction_recovery_mode, "native-text")
+            self.assertEqual(by_name["context.txt"].extraction_confidence, "high")
+            self.assertEqual(by_name["source.pdf"].extraction_recovery_mode, "sidecar-text")
+            self.assertEqual(by_name["source.pdf"].extraction_confidence, "medium")
+
+    def test_load_documents_distinguishes_ocr_sidecar_recovery(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            raw = Path(tmp)
+            (raw / "scan.pdf").write_bytes(b"%PDF-1.4 scanned placeholder")
+            (raw / "scan.pdf.ocr.txt").write_text(
+                "OCR recovered text for outcome C.",
+                encoding="utf-8",
+            )
+
+            documents = load_documents(raw)
+
+            self.assertEqual(len(documents), 1)
+            self.assertEqual(documents[0].extraction_method, "ocr-sidecar-text")
+            self.assertEqual(documents[0].extraction_recovery_mode, "ocr-sidecar-text")
+            self.assertEqual(documents[0].extraction_confidence, "low")
+
+    def test_load_documents_uses_rapidocr_for_scanned_pdf_when_available(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            raw = Path(tmp)
+            (raw / "scan.pdf").write_bytes(b"%PDF-1.4 scanned placeholder")
+
+            with (
+                mock.patch(
+                    "rfp_architect.extraction.MarkItDownExtractor.available",
+                    new_callable=mock.PropertyMock,
+                    return_value=False,
+                ),
+                mock.patch(
+                    "rfp_architect.extraction.RapidOCRExtractor.available",
+                    new_callable=mock.PropertyMock,
+                    return_value=True,
+                ),
+                mock.patch(
+                    "rfp_architect.extraction.RapidOCRExtractor.extract",
+                    return_value={
+                        "markdown": "OCR recovered PDF text for outcome D.",
+                        "document_json": {
+                            "backend": "rapidocr",
+                            "render_backend": "pymupdf",
+                            "page_count": 1,
+                        },
+                    },
+                ),
+            ):
+                documents = load_documents(raw)
+
+            self.assertEqual(len(documents), 1)
+            self.assertEqual(documents[0].extraction_method, "rapidocr-ocr")
+            self.assertEqual(documents[0].extraction_recovery_mode, "rapidocr-ocr")
+            self.assertEqual(documents[0].extraction_confidence, "low")
+
     def test_load_documents_rejects_files_over_the_input_byte_limit(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             raw = Path(tmp)

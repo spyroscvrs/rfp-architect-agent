@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "review_status": "completed",
+  "pack_family": "full_primary_pack",
+  "sufficiency_status": "sufficient",
+  "rationale": "The sample workspace contains a single coherent primary pack and no separate addenda or clarification files.",
+  "merge_guidance": "Treat the discovered primary document as the controlling source for later phases unless new amendment material is added and Phase 1 is reopened.",
+  "dense_annex_handling_notes": "No separate dense annex review is required in the synthetic sample pack.",
+  "discovered_document_paths": [
+    "examples/sample-client-rfp/inputs/raw/rfp.txt"
+  ],
+  "primary_document_paths": [
+    "examples/sample-client-rfp/inputs/raw/rfp.txt"
+  ],
+  "amendment_document_paths": [],
+  "clarification_document_paths": [],
+  "dense_annex_document_paths": [],
+  "missing_expected_documents": [],
+  "pack_family_options": [
+    "full_primary_pack",
+    "addendum_only_pack",
+    "clarification_heavy_pack",
+    "mixed_pack"
+  ],
+  "sufficiency_status_options": [
+    "sufficient",
+    "insufficient"
+  ]
+}

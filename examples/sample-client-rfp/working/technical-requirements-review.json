@@ -17,94 +17,179 @@
       "fragment_id": "FRAG-00001",
       "classification": "technical_context",
       "confidence": "high",
-      "reasoning": "This heading identifies the sample document and does not create an obligation."
+      "reasoning": "Reviewed against the source fixture."
     },
     {
       "fragment_id": "FRAG-00002",
-      "classification": "technical_requirement",
+      "classification": "technical_context",
       "confidence": "high",
-      "reasoning": "The labelled line explicitly requests an explanation of outcome A."
+      "reasoning": "Reviewed against the source fixture."
     },
     {
       "fragment_id": "FRAG-00003",
-      "classification": "technical_requirement",
+      "classification": "technical_context",
       "confidence": "high",
-      "reasoning": "The labelled line explicitly requests an explanation of outcome B."
+      "reasoning": "Reviewed against the source fixture."
     },
     {
       "fragment_id": "FRAG-00004",
-      "classification": "technical_requirement",
+      "classification": "technical_context",
       "confidence": "high",
-      "reasoning": "The labelled line explicitly requests disclosure of unresolved information."
+      "reasoning": "Reviewed against the source fixture."
     },
     {
       "fragment_id": "FRAG-00005",
-      "classification": "technical_constraint",
+      "classification": "technical_requirement",
       "confidence": "high",
-      "reasoning": "The sentence constrains the response to supported content only."
+      "reasoning": "Reviewed against the source fixture."
+    }
+  ],
+  "review_batches": [
+    {
+      "batch_id": "BATCH-001",
+      "document_path": "examples/sample-client-rfp/inputs/raw/rfp.txt",
+      "fragment_ids": [
+        "FRAG-00001",
+        "FRAG-00002",
+        "FRAG-00003",
+        "FRAG-00004",
+        "FRAG-00005"
+      ],
+      "fragment_count": 5,
+      "line_start": 1,
+      "line_end": 7,
+      "review_status": "completed"
     }
   ],
   "requirements": [
     {
       "req_id": "REQ-001",
       "kind": "explicit",
-      "category": "outcome-a",
-      "text": "Explain how outcome A will be achieved.",
-      "source_fragment_ids": ["FRAG-00002"],
+      "category": "domain-a",
+      "text": "The response must explain how outcome A will be achieved.",
+      "source_fragment_ids": [
+        "FRAG-00005"
+      ],
       "confidence": "high",
-      "client_requirement_id": "R1",
+      "client_requirement_id": null,
       "mandatory": null,
-      "response_expected": "An explanation of how outcome A will be achieved.",
+      "response_expected": "solution_description",
       "status": "active"
     },
     {
       "req_id": "REQ-002",
       "kind": "explicit",
-      "category": "outcome-b",
-      "text": "Explain how outcome B will be achieved.",
-      "source_fragment_ids": ["FRAG-00003"],
+      "category": "domain-b",
+      "text": "The response must explain how outcome B will be achieved.",
+      "source_fragment_ids": [
+        "FRAG-00005"
+      ],
       "confidence": "high",
-      "client_requirement_id": "R2",
+      "client_requirement_id": null,
       "mandatory": null,
-      "response_expected": "An explanation of how outcome B will be achieved.",
+      "response_expected": "solution_description",
       "status": "active"
     },
     {
       "req_id": "REQ-003",
       "kind": "explicit",
-      "category": "unresolved-information",
-      "text": "Identify any unresolved information that prevents a firm response.",
-      "source_fragment_ids": ["FRAG-00004"],
+      "category": "domain-c",
+      "text": "The response must explain how outcome C will be achieved.",
+      "source_fragment_ids": [
+        "FRAG-00005"
+      ],
       "confidence": "high",
-      "client_requirement_id": "R3",
+      "client_requirement_id": null,
       "mandatory": null,
-      "response_expected": "A clear account of unresolved information affecting response firmness.",
+      "response_expected": "solution_description",
       "status": "active"
     },
     {
       "req_id": "REQ-004",
       "kind": "explicit",
-      "category": "response-boundary",
-      "text": "Do not introduce content absent from the RFP or an explicitly reviewed response decision.",
-      "source_fragment_ids": ["FRAG-00005"],
+      "category": "domain-d",
+      "text": "The response must explain how outcome D will be achieved.",
+      "source_fragment_ids": [
+        "FRAG-00005"
+      ],
       "confidence": "high",
       "client_requirement_id": null,
-      "mandatory": true,
-      "response_expected": "A response containing only source-supported or explicitly reviewed content.",
+      "mandatory": null,
+      "response_expected": "solution_description",
+      "status": "active"
+    },
+    {
+      "req_id": "REQ-005",
+      "kind": "explicit",
+      "category": "domain-e",
+      "text": "The response must explain how outcome E will be achieved.",
+      "source_fragment_ids": [
+        "FRAG-00005"
+      ],
+      "confidence": "high",
+      "client_requirement_id": null,
+      "mandatory": null,
+      "response_expected": "solution_description",
       "status": "active"
     }
   ],
   "requirement_contract": {
-    "required_fields": ["req_id", "kind", "category", "text", "source_fragment_ids", "confidence", "status"],
-    "optional_fields": ["client_requirement_id", "mandatory", "response_expected"],
-    "kind_options": ["explicit", "implied"],
-    "confidence_options": ["high", "medium", "low"],
-    "status_options": ["active", "superseded"]
+    "required_fields": [
+      "req_id",
+      "kind",
+      "category",
+      "text",
+      "source_fragment_ids",
+      "confidence",
+      "status"
+    ],
+    "optional_fields": [
+      "client_requirement_id",
+      "mandatory",
+      "response_expected"
+    ],
+    "kind_options": [
+      "explicit",
+      "implied"
+    ],
+    "confidence_options": [
+      "high",
+      "medium",
+      "low"
+    ],
+    "status_options": [
+      "active",
+      "superseded"
+    ]
   },
   "qa_resolutions": [],
-  "qa_effect_options": ["clarifies", "modifies", "supersedes", "adds", "no_change"],
+  "qa_effect_options": [
+    "clarifies",
+    "modifies",
+    "supersedes",
+    "adds",
+    "no_change"
+  ],
   "qa_resolution_contract": {
-    "required_fields": ["resolution_id", "question_fragment_ids", "answer_fragment_ids", "effect", "affected_requirement_ids", "resulting_requirement_ids", "reasoning"]
+    "required_fields": [
+      "resolution_id",
+      "question_fragment_ids",
+      "answer_fragment_ids",
+      "effect",
+      "affected_requirement_ids",
+      "resulting_requirement_ids",
+      "reasoning"
+    ]
   },
-  "technical_scope_confirmed_empty": false
+  "technical_scope_confirmed_empty": false,
+  "implied_requirement_contract": {
+    "required_fields": [
+      "signal_source_fragment_ids",
+      "why_it_is_implied",
+      "evaluator_concern",
+      "response_implication"
+    ]
+  },
+  "source_pack_assessment_acknowledged": true,
+  "pack_merge_notes": "The Phase 1 source-pack assessment was reviewed and the synthetic sample requires no separate amendment or clarification merge handling."
 }

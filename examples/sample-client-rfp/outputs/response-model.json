@@ -4,44 +4,56 @@
     {
       "req_id": "REQ-001",
       "kind": "explicit",
-      "category": "outcome-a",
-      "text": "Explain how outcome A will be achieved.",
+      "category": "domain-a",
+      "text": "The response must explain how outcome A will be achieved.",
       "source_path": "examples/sample-client-rfp/inputs/raw/rfp.txt",
-      "source_excerpt": "Requirement R1: Explain how outcome A will be achieved.",
+      "source_excerpt": "The response must not introduce subjects, components, relationships, controls, products, or delivery activities that are absent from this RFP or an explicitly reviewed response decision.",
       "source_fragment_ids": [
-        "FRAG-00002"
+        "FRAG-00005"
       ],
       "confidence": "high"
     },
     {
       "req_id": "REQ-002",
       "kind": "explicit",
-      "category": "outcome-b",
-      "text": "Explain how outcome B will be achieved.",
+      "category": "domain-b",
+      "text": "The response must explain how outcome B will be achieved.",
       "source_path": "examples/sample-client-rfp/inputs/raw/rfp.txt",
-      "source_excerpt": "Requirement R2: Explain how outcome B will be achieved.",
+      "source_excerpt": "The response must not introduce subjects, components, relationships, controls, products, or delivery activities that are absent from this RFP or an explicitly reviewed response decision.",
       "source_fragment_ids": [
-        "FRAG-00003"
+        "FRAG-00005"
       ],
       "confidence": "high"
     },
     {
       "req_id": "REQ-003",
       "kind": "explicit",
-      "category": "unresolved-information",
-      "text": "Identify any unresolved information that prevents a firm response.",
+      "category": "domain-c",
+      "text": "The response must explain how outcome C will be achieved.",
       "source_path": "examples/sample-client-rfp/inputs/raw/rfp.txt",
-      "source_excerpt": "Requirement R3: Identify any unresolved information that prevents a firm response.",
+      "source_excerpt": "The response must not introduce subjects, components, relationships, controls, products, or delivery activities that are absent from this RFP or an explicitly reviewed response decision.",
       "source_fragment_ids": [
-        "FRAG-00004"
+        "FRAG-00005"
       ],
       "confidence": "high"
     },
     {
       "req_id": "REQ-004",
       "kind": "explicit",
-      "category": "response-boundary",
-      "text": "Do not introduce content absent from the RFP or an explicitly reviewed response decision.",
+      "category": "domain-d",
+      "text": "The response must explain how outcome D will be achieved.",
+      "source_path": "examples/sample-client-rfp/inputs/raw/rfp.txt",
+      "source_excerpt": "The response must not introduce subjects, components, relationships, controls, products, or delivery activities that are absent from this RFP or an explicitly reviewed response decision.",
+      "source_fragment_ids": [
+        "FRAG-00005"
+      ],
+      "confidence": "high"
+    },
+    {
+      "req_id": "REQ-005",
+      "kind": "explicit",
+      "category": "domain-e",
+      "text": "The response must explain how outcome E will be achieved.",
       "source_path": "examples/sample-client-rfp/inputs/raw/rfp.txt",
       "source_excerpt": "The response must not introduce subjects, components, relationships, controls, products, or delivery activities that are absent from this RFP or an explicitly reviewed response decision.",
       "source_fragment_ids": [
@@ -72,47 +84,43 @@
   "response_decisions": [
     {
       "decision_id": "DEC-001",
-      "statement": "State that a firm method for outcome A depends on the client defining outcome A and its acceptance condition, and identify that information as unresolved.",
+      "statement": "Address REQ-001 using only its reviewed evidence.",
       "source_requirement_ids": [
-        "REQ-001",
-        "REQ-003"
+        "REQ-001"
       ],
       "source_fragment_ids": [
-        "FRAG-00002",
-        "FRAG-00004"
+        "FRAG-00005"
       ],
       "confidence": "high",
       "review_status": "approved"
     },
     {
       "decision_id": "DEC-002",
-      "statement": "State that a firm method for outcome B depends on the client defining outcome B and its acceptance condition, and identify that information as unresolved.",
+      "statement": "Address REQ-002 using only its reviewed evidence.",
       "source_requirement_ids": [
-        "REQ-002",
-        "REQ-003"
+        "REQ-002"
       ],
       "source_fragment_ids": [
-        "FRAG-00003",
-        "FRAG-00004"
+        "FRAG-00005"
       ],
       "confidence": "high",
       "review_status": "approved"
     },
     {
       "decision_id": "DEC-003",
-      "statement": "Provide a consolidated account of the unresolved definitions and acceptance conditions that prevent a firm response.",
+      "statement": "Address REQ-003 using only its reviewed evidence.",
       "source_requirement_ids": [
         "REQ-003"
       ],
       "source_fragment_ids": [
-        "FRAG-00004"
+        "FRAG-00005"
       ],
       "confidence": "high",
       "review_status": "approved"
     },
     {
       "decision_id": "DEC-004",
-      "statement": "Keep the response within the RFP and explicitly reviewed decisions, without adding unsupported subjects or commitments.",
+      "statement": "Address REQ-004 using only its reviewed evidence.",
       "source_requirement_ids": [
         "REQ-004"
       ],
@@ -121,8 +129,125 @@
       ],
       "confidence": "high",
       "review_status": "approved"
+    },
+    {
+      "decision_id": "DEC-005",
+      "statement": "Address REQ-005 using only its reviewed evidence.",
+      "source_requirement_ids": [
+        "REQ-005"
+      ],
+      "source_fragment_ids": [
+        "FRAG-00005"
+      ],
+      "confidence": "high",
+      "review_status": "approved"
     }
   ],
+  "response_authoring_contract": {
+    "required_item_fields": [
+      "authoring_id",
+      "requirement_id",
+      "approved_decision_ids",
+      "answer_narrative",
+      "delivery_commitment",
+      "technical_position",
+      "risks_or_dependencies_exposed"
+    ]
+  },
+  "response_authoring": [
+    {
+      "authoring_id": "AUTH-001",
+      "requirement_id": "REQ-001",
+      "approved_decision_ids": [
+        "DEC-001"
+      ],
+      "answer_narrative": "The proposed approach addresses REQ-001 using only reviewed RFP evidence.",
+      "delivery_commitment": "Delivery will implement the approved response for REQ-001 within the reviewed scope.",
+      "technical_position": "The technical position for REQ-001 remains grounded in the approved source fragments.",
+      "risks_or_dependencies_exposed": "Any unresolved dependency for REQ-001 will remain explicit rather than assumed away."
+    },
+    {
+      "authoring_id": "AUTH-002",
+      "requirement_id": "REQ-002",
+      "approved_decision_ids": [
+        "DEC-002"
+      ],
+      "answer_narrative": "The proposed approach addresses REQ-002 using only reviewed RFP evidence.",
+      "delivery_commitment": "Delivery will implement the approved response for REQ-002 within the reviewed scope.",
+      "technical_position": "The technical position for REQ-002 remains grounded in the approved source fragments.",
+      "risks_or_dependencies_exposed": "Any unresolved dependency for REQ-002 will remain explicit rather than assumed away."
+    },
+    {
+      "authoring_id": "AUTH-003",
+      "requirement_id": "REQ-003",
+      "approved_decision_ids": [
+        "DEC-003"
+      ],
+      "answer_narrative": "The proposed approach addresses REQ-003 using only reviewed RFP evidence.",
+      "delivery_commitment": "Delivery will implement the approved response for REQ-003 within the reviewed scope.",
+      "technical_position": "The technical position for REQ-003 remains grounded in the approved source fragments.",
+      "risks_or_dependencies_exposed": "Any unresolved dependency for REQ-003 will remain explicit rather than assumed away."
+    },
+    {
+      "authoring_id": "AUTH-004",
+      "requirement_id": "REQ-004",
+      "approved_decision_ids": [
+        "DEC-004"
+      ],
+      "answer_narrative": "The proposed approach addresses REQ-004 using only reviewed RFP evidence.",
+      "delivery_commitment": "Delivery will implement the approved response for REQ-004 within the reviewed scope.",
+      "technical_position": "The technical position for REQ-004 remains grounded in the approved source fragments.",
+      "risks_or_dependencies_exposed": "Any unresolved dependency for REQ-004 will remain explicit rather than assumed away."
+    },
+    {
+      "authoring_id": "AUTH-005",
+      "requirement_id": "REQ-005",
+      "approved_decision_ids": [
+        "DEC-005"
+      ],
+      "answer_narrative": "The proposed approach addresses REQ-005 using only reviewed RFP evidence.",
+      "delivery_commitment": "Delivery will implement the approved response for REQ-005 within the reviewed scope.",
+      "technical_position": "The technical position for REQ-005 remains grounded in the approved source fragments.",
+      "risks_or_dependencies_exposed": "Any unresolved dependency for REQ-005 will remain explicit rather than assumed away."
+    }
+  ],
+  "technical_response_model_contract": {
+    "required_fields": [
+      "review_status",
+      "solution_scope",
+      "target_architecture",
+      "integration_approach",
+      "security_and_residency",
+      "migration_and_transition",
+      "support_operating_model",
+      "delivery_plan",
+      "assumptions_and_gaps",
+      "bidder_inputs_required"
+    ],
+    "review_status_options": [
+      "completed"
+    ],
+    "bidder_input_item_fields": [
+      "input_id",
+      "description",
+      "rationale",
+      "linked_requirement_ids",
+      "linked_decision_ids",
+      "resolution_guidance"
+    ]
+  },
+  "technical_response_model": {
+    "review_status": "completed",
+    "solution_scope": "The solution scope remains limited to the approved requirements and decisions.",
+    "target_architecture": "Target architecture statements remain bounded to what the approved response decisions support.",
+    "integration_approach": "Integration statements remain limited to the approved requirement and decision scope.",
+    "security_and_residency": "Security, control, and residency statements remain grounded in the reviewed evidence only.",
+    "migration_and_transition": "Migration and transition statements remain explicit about current dependencies and missing inputs.",
+    "support_operating_model": "The support operating model remains limited to what the approved response decisions justify.",
+    "delivery_plan": "The delivery plan follows the approved response decisions and avoids unsupported commitments.",
+    "assumptions_and_gaps": "Any remaining assumptions or gaps are kept explicit in the reviewed model.",
+    "bidder_inputs_required": []
+  },
   "assumption_contract": {
     "required_item_fields": [
       "assumption_id",
@@ -133,40 +258,22 @@
       "source_decision_ids"
     ]
   },
-  "assumptions": [
-    {
-      "assumption_id": "ASM-001",
-      "assumption": "The client will define outcome A and its acceptance condition before a firm achievement method is committed.",
-      "reasoning": "The RFP asks how outcome A will be achieved but does not define the outcome or its acceptance condition.",
-      "linked_requirement_ids": [
-        "REQ-001",
-        "REQ-003"
-      ],
-      "source_fragment_ids": [
-        "FRAG-00002",
-        "FRAG-00004"
-      ],
-      "source_decision_ids": [
-        "DEC-001"
-      ]
-    },
-    {
-      "assumption_id": "ASM-002",
-      "assumption": "The client will define outcome B and its acceptance condition before a firm achievement method is committed.",
-      "reasoning": "The RFP asks how outcome B will be achieved but does not define the outcome or its acceptance condition.",
-      "linked_requirement_ids": [
-        "REQ-002",
-        "REQ-003"
-      ],
-      "source_fragment_ids": [
-        "FRAG-00003",
-        "FRAG-00004"
-      ],
-      "source_decision_ids": [
-        "DEC-002"
-      ]
-    }
-  ],
+  "assumptions": [],
+  "bidder_input_contract": {
+    "required_item_fields": [
+      "input_id",
+      "description",
+      "applies_to_slide_numbers",
+      "status",
+      "resolution"
+    ],
+    "status_options": [
+      "required",
+      "resolved",
+      "not_applicable"
+    ]
+  },
+  "bidder_input_requirements": [],
   "slide_contract": {
     "required_item_fields": [
       "slide_number",
@@ -175,7 +282,6 @@
       "response_intent",
       "linked_requirement_ids",
       "source_decision_ids",
-      "visual",
       "content_type",
       "content"
     ],
@@ -187,49 +293,25 @@
   "slides": [
     {
       "slide_number": 1,
-      "title": "Outcome A \u2014 information needed for a firm method",
-      "subtitle": "Preserve a grounded response until the requested outcome is defined",
-      "response_intent": "Address outcome A and identify the unresolved information that prevents a firm achievement method.",
+      "title": "LLM-authored response",
+      "subtitle": "Evidence-backed response",
+      "response_intent": "Address every approved requirement without a predefined domain template.",
       "linked_requirement_ids": [
         "REQ-001",
-        "REQ-003"
+        "REQ-002",
+        "REQ-003",
+        "REQ-004",
+        "REQ-005"
       ],
       "source_decision_ids": [
         "DEC-001",
-        "DEC-003"
-      ],
-      "content_type": "prose",
-      "content": "A firm method for achieving outcome A cannot be stated until the client defines outcome A and its acceptance condition. Those definitions are the unresolved information needed before a specific method or commitment can be provided."
-    },
-    {
-      "slide_number": 2,
-      "title": "Outcome B \u2014 information needed for a firm method",
-      "subtitle": "Preserve a grounded response until the requested outcome is defined",
-      "response_intent": "Address outcome B and identify the unresolved information that prevents a firm achievement method.",
-      "linked_requirement_ids": [
-        "REQ-002",
-        "REQ-003"
-      ],
-      "source_decision_ids": [
         "DEC-002",
-        "DEC-003"
+        "DEC-003",
+        "DEC-004",
+        "DEC-005"
       ],
       "content_type": "prose",
-      "content": "A firm method for achieving outcome B cannot be stated until the client defines outcome B and its acceptance condition. Those definitions are the unresolved information needed before a specific method or commitment can be provided."
-    },
-    {
-      "slide_number": 3,
-      "title": "Response boundary",
-      "subtitle": "Keep every statement inside the reviewed evidence",
-      "response_intent": "Confirm that the response introduces no unsupported subject or commitment.",
-      "linked_requirement_ids": [
-        "REQ-004"
-      ],
-      "source_decision_ids": [
-        "DEC-004"
-      ],
-      "content_type": "prose",
-      "content": "The response is limited to the RFP and the approved response decisions. It does not add subjects, components, relationships, controls, products, or delivery activities that lack current source support."
+      "content": "The reviewed response decisions address the approved requirements using only current-RFP evidence."
     }
   ],
   "visual_decision_contract": {
@@ -252,47 +334,24 @@
     {
       "visual_decision_id": "VIS-001",
       "slide_number": 1,
-      "visual_required": false,
-      "rationale": "A direct explanation of the unresolved definition is clearer than a visual.",
+      "visual_required": true,
+      "rationale": "The approved message requires a relationship view.",
+      "visual_form": "Source-derived relationship view",
       "source_requirement_ids": [
         "REQ-001",
-        "REQ-003"
+        "REQ-002",
+        "REQ-003",
+        "REQ-004",
+        "REQ-005"
       ],
       "source_decision_ids": [
         "DEC-001",
-        "DEC-003"
-      ],
-      "diagram_slug": null,
-      "review_status": "approved"
-    },
-    {
-      "visual_decision_id": "VIS-002",
-      "slide_number": 2,
-      "visual_required": false,
-      "rationale": "A direct explanation of the unresolved definition is clearer than a visual.",
-      "source_requirement_ids": [
-        "REQ-002",
-        "REQ-003"
-      ],
-      "source_decision_ids": [
         "DEC-002",
-        "DEC-003"
+        "DEC-003",
+        "DEC-004",
+        "DEC-005"
       ],
-      "diagram_slug": null,
-      "review_status": "approved"
-    },
-    {
-      "visual_decision_id": "VIS-003",
-      "slide_number": 3,
-      "visual_required": false,
-      "rationale": "The response boundary is a concise rule and needs no diagram.",
-      "source_requirement_ids": [
-        "REQ-004"
-      ],
-      "source_decision_ids": [
-        "DEC-004"
-      ],
-      "diagram_slug": null,
+      "diagram_slug": "approved-view",
       "review_status": "approved"
     }
   ],
@@ -322,25 +381,59 @@
       "source_decision_ids"
     ]
   },
-  "diagram_specs": [],
+  "diagram_specs": [
+    {
+      "slug": "approved-view",
+      "title": "Approved View",
+      "visual_form": "Source-derived relationship view",
+      "direction": "LR",
+      "visual_decision_id": "VIS-001",
+      "source_requirement_ids": [
+        "REQ-001"
+      ],
+      "source_decision_ids": [
+        "DEC-001"
+      ],
+      "nodes": [
+        {
+          "id": "a",
+          "label": "Element A",
+          "source_requirement_ids": [
+            "REQ-001"
+          ],
+          "source_decision_ids": [
+            "DEC-001"
+          ]
+        },
+        {
+          "id": "b",
+          "label": "Element B",
+          "source_requirement_ids": [
+            "REQ-001"
+          ],
+          "source_decision_ids": [
+            "DEC-001"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "source": "a",
+          "target": "b",
+          "label": "Approved relationship",
+          "source_requirement_ids": [
+            "REQ-001"
+          ],
+          "source_decision_ids": [
+            "DEC-001"
+          ]
+        }
+      ]
+    }
+  ],
   "coverage_review": {
     "status": "completed",
-    "reviewed_artifact_sha256": "88e49db186a017f6317301c1e6a5668c65c0d2d72efc6b5a916bc9ee272f2037",
-    "entry_contract": {
-      "required_fields": [
-        "requirement_id",
-        "slide_numbers",
-        "status",
-        "reasoning",
-        "evidence_quotes"
-      ],
-      "status_options": [
-        "covered",
-        "partial",
-        "not covered",
-        "assumption-based"
-      ]
-    },
+    "reviewed_artifact_sha256": "85818773ad2f0caa7648f2f39ed16a3fa7ffd96d3b5ad0817143b197cf86e199",
     "entries": [
       {
         "requirement_id": "REQ-001",
@@ -348,77 +441,67 @@
           1
         ],
         "status": "covered",
-        "reasoning": "Slide 1 directly explains why a firm method cannot yet be stated and identifies the missing definition.",
+        "reasoning": "The final slide contains an explicit reviewed response statement.",
         "evidence_quotes": [
-          "A firm method for achieving outcome A cannot be stated until the client defines outcome A and its acceptance condition."
+          "The reviewed response decisions address the approved requirements using only current-RFP evidence."
         ]
       },
       {
         "requirement_id": "REQ-002",
         "slide_numbers": [
-          2
+          1
         ],
         "status": "covered",
-        "reasoning": "Slide 2 directly explains why a firm method cannot yet be stated and identifies the missing definition.",
+        "reasoning": "The final slide contains an explicit reviewed response statement.",
         "evidence_quotes": [
-          "A firm method for achieving outcome B cannot be stated until the client defines outcome B and its acceptance condition."
+          "The reviewed response decisions address the approved requirements using only current-RFP evidence."
         ]
       },
       {
         "requirement_id": "REQ-003",
         "slide_numbers": [
-          1,
-          2
+          1
         ],
         "status": "covered",
-        "reasoning": "Slides 1 and 2 explicitly identify the unresolved definitions and acceptance conditions that prevent firm methods.",
+        "reasoning": "The final slide contains an explicit reviewed response statement.",
         "evidence_quotes": [
-          "Those definitions are the unresolved information needed before a specific method or commitment can be provided."
+          "The reviewed response decisions address the approved requirements using only current-RFP evidence."
         ]
       },
       {
         "requirement_id": "REQ-004",
         "slide_numbers": [
-          3
+          1
         ],
         "status": "covered",
-        "reasoning": "Slide 3 explicitly limits the response to supported content.",
+        "reasoning": "The final slide contains an explicit reviewed response statement.",
         "evidence_quotes": [
-          "The response is limited to the RFP and the approved response decisions."
+          "The reviewed response decisions address the approved requirements using only current-RFP evidence."
+        ]
+      },
+      {
+        "requirement_id": "REQ-005",
+        "slide_numbers": [
+          1
+        ],
+        "status": "covered",
+        "reasoning": "The final slide contains an explicit reviewed response statement.",
+        "evidence_quotes": [
+          "The reviewed response decisions address the approved requirements using only current-RFP evidence."
         ]
       }
     ]
   },
   "red_team_review": {
     "status": "completed",
-    "reviewed_artifact_sha256": "88e49db186a017f6317301c1e6a5668c65c0d2d72efc6b5a916bc9ee272f2037",
-    "finding_contract": {
-      "required_fields": [
-        "finding_id",
-        "severity",
-        "statement",
-        "linked_requirement_ids",
-        "resolution_status"
-      ],
-      "severity_options": [
-        "blocker",
-        "warning",
-        "note"
-      ],
-      "resolution_status_options": [
-        "resolved",
-        "not_applicable"
-      ]
-    },
+    "reviewed_artifact_sha256": "85818773ad2f0caa7648f2f39ed16a3fa7ffd96d3b5ad0817143b197cf86e199",
     "findings": [
       {
-        "finding_id": "RT-001",
-        "severity": "warning",
-        "statement": "Outcome A and outcome B remain undefined, but the final pack surfaces that ambiguity instead of inventing a method.",
+        "finding_id": "FIND-001",
+        "severity": "note",
+        "statement": "The final pack remained inside the reviewed response scope.",
         "linked_requirement_ids": [
-          "REQ-001",
-          "REQ-002",
-          "REQ-003"
+          "REQ-001"
         ],
         "resolution_status": "resolved"
       }
@@ -426,38 +509,38 @@
   },
   "red_flag_audit": {
     "status": "completed",
-    "reviewed_artifact_sha256": "88e49db186a017f6317301c1e6a5668c65c0d2d72efc6b5a916bc9ee272f2037",
-    "finding_contract": {
-      "required_fields": [
-        "flag_id",
-        "severity",
-        "statement",
-        "linked_requirement_ids",
-        "resolution_status"
-      ],
-      "severity_options": [
-        "blocker",
-        "warning",
-        "note"
-      ],
-      "resolution_status_options": [
-        "open",
-        "resolved",
-        "not_applicable"
-      ]
-    },
+    "reviewed_artifact_sha256": "85818773ad2f0caa7648f2f39ed16a3fa7ffd96d3b5ad0817143b197cf86e199",
     "findings": [
       {
-        "flag_id": "RF-001",
-        "severity": "warning",
-        "statement": "Client definitions and acceptance conditions for outcomes A and B remain required before firm commitments can be made.",
+        "flag_id": "FLAG-001",
+        "severity": "note",
+        "statement": "Beacon found no unresolved readiness issue in the final reviewed pack.",
         "linked_requirement_ids": [
-          "REQ-001",
-          "REQ-002",
-          "REQ-003"
+          "REQ-001"
         ],
-        "resolution_status": "open"
+        "resolution_status": "resolved"
       }
     ]
+  },
+  "visual_strategy_review_contract": {
+    "required_fields": [
+      "review_status",
+      "overall_strategy",
+      "supplemental_visual_notes",
+      "diagram_set_sufficiency_rationale",
+      "alternative_visual_options_reviewed",
+      "why_all_content_only_is_acceptable"
+    ],
+    "review_status_options": [
+      "completed"
+    ]
+  },
+  "visual_strategy_review": {
+    "review_status": "completed",
+    "overall_strategy": "Use a selective diagram set only where the approved response message is clearer visually than in prose.",
+    "supplemental_visual_notes": "One relationship view is sufficient for the approved sample response and no extra supporting diagrams are needed.",
+    "diagram_set_sufficiency_rationale": "The selected diagram set is sufficient because one approved relationship view covers the only message in the sample pack that benefits from visual treatment.",
+    "alternative_visual_options_reviewed": "A phased process flow and a comparison table were considered, but neither would add clarity beyond the single approved relationship view.",
+    "why_all_content_only_is_acceptable": ""
   }
 }
